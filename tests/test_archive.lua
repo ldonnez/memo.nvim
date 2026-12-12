@@ -12,8 +12,9 @@ describe("archive", function()
 	end)
 
 	before_each(function()
-		vim.fn.delete(vim.env.NOTES_DIR, "rf")
-		vim.fn.mkdir(vim.env.NOTES_DIR, "p")
+		local notes_dir = assert(vim.env.NOTES_DIR)
+		vim.fn.delete(notes_dir, "rf")
+		vim.fn.mkdir(notes_dir, "p")
 
 		child.restart({
 			"-u",
