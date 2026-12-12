@@ -206,7 +206,7 @@ function M.ensure_directories(dir)
 		return true
 	end
 
-	local ok, err = pcall(vim.fn.mkdir, dir, "p")
+	local ok, err = pcall(vim.fs.mkdir, dir, { parents = true })
 
 	-- A successful call does not mean the directory appeared: `mkdir` returns
 	-- 0 on failure instead of raising. The check also covers the case of a
