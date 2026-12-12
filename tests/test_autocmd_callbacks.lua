@@ -504,7 +504,7 @@ describe("autocmd", function()
 	end)
 
 	it("does not delete a regular gpg file outside notes and scratch directories", function()
-		local outside_dir = vim.fs.joinpath(vim.env.HOME, "outside")
+		local outside_dir = vim.fs.joinpath(assert(vim.env.HOME), "outside")
 		local encrypted = vim.fs.joinpath(outside_dir, "important.gpg")
 
 		vim.fn.mkdir(outside_dir, "p")
