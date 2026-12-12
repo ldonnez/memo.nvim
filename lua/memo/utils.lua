@@ -7,7 +7,7 @@ local M = {}
 function M.get_extension(path)
 	local ext = vim.fs.ext(path)
 
-	return ext and vim.tbl_contains(require("memo.config").supported_extensions, ext) and ext or nil
+	return ext and vim.list_contains(require("memo.config").supported_extensions, ext) and ext or nil
 end
 
 ---Strips the note extension of `path` (e.g. "note.md.gpg" -> "note.md").
@@ -89,9 +89,9 @@ end
 ---@param path string
 ---@return boolean
 function M.is_armored_gpg(path)
-	local ok, lines = pcall(vim.fn.readfile, path, "b", 1)
+	local lines = vim.npcall(vim.fn.readfile, path, "b", 1)
 
-	return ok and lines[1] == "-----BEGIN PGP MESSAGE-----"
+	return lines ~= nil and lines[1] == "-----BEGIN PGP MESSAGE-----"
 end
 
 ---Prompts the user with a yes/no question. Warns and returns false when
@@ -237,31 +237,23 @@ function M.check_exec(cmd)
 	return true
 end
 
----Lazily load a plugin with fallback to packadd (only for Neovim 0.12+).
+---Lazily load a plugin, falling back to packadd.
 ---Returns nil when the module cannot be required, so callers can bail out
 ---instead of using an error string as if it were the module.
 ---@param import_name string e.g. "conform"
 ---@param plugin_name string? e.g. "conform.nvim", defaults to import_name
 ---@return any?
 function M.load_plugin(import_name, plugin_name)
-	local ok, mod = pcall(require, import_name)
+	local mod = vim.npcall(require, import_name)
 
-	if ok then
+	if mod then
 		return mod
 	end
 
-	if vim.fn.has("nvim-0.12") == 1 then
-		local pack_name = plugin_name or import_name
-		pcall(vim.cmd.packadd, pack_name)
+	local pack_name = plugin_name or import_name
+	vim.npcall(vim.cmd.packadd, pack_name)
 
-		local retry_ok, retry_mod = pcall(require, import_name)
-
-		if retry_ok then
-			return retry_mod
-		end
-	end
-
-	return nil
+	return vim.npcall(require, import_name)
 end
 
 --- Reports why something failed and throws the buffer away. Leaving a buffer in

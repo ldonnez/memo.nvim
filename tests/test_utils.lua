@@ -628,17 +628,7 @@ describe("utils", function()
 			MiniTest.expect.equality(result, nil)
 		end)
 
-		it("returns nil for a missing module when the packadd fallback runs", function()
-			child.lua([[
-        local original_has = vim.fn.has
-        vim.fn.has = function(name)
-          if name == "nvim-0.12" then
-            return 1
-          end
-          return original_has(name)
-        end
-      ]])
-
+		it("returns nil for a missing module after the packadd fallback", function()
 			local result = child.lua_get([[ M.load_plugin("memo.definitely.missing") == nil ]])
 
 			MiniTest.expect.equality(result, true)
@@ -646,14 +636,6 @@ describe("utils", function()
 
 		it("returns the module when the packadd retry succeeds", function()
 			child.lua([[
-        local original_has = vim.fn.has
-        local original_cmd = vim.cmd
-        vim.fn.has = function(name)
-          if name == "nvim-0.12" then
-            return 1
-          end
-          return original_has(name)
-        end
         vim.cmd = setmetatable({}, {
           __index = function()
             return function() end
