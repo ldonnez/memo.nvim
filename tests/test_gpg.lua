@@ -250,6 +250,98 @@ describe("gpg", function()
 		MiniTest.expect.equality(child.cmd_capture("messages"), "")
 	end)
 
+	it("surfaces a missing executable instead of waiting forever", function()
+		local result = child.lua(
+			[[
+        local path = ...
+        local memo_dir = vim.fn.fnamemodify(vim.fn.exepath("memo"), ":h")
+        local kept = vim.tbl_filter(function(entry)
+          return entry ~= memo_dir
+        end, vim.split(vim.env.PATH, ":", { trimempty = true }))
+
+        vim.env.PATH = table.concat(kept, ":")
+
+        local ok, err = pcall(function()
+          return require("memo.gpg").encrypt(path, { "Hello world!" })
+        end)
+
+        return { ok = ok, err = tostring(err) }
+      ]],
+			{ "/tmp/gpg_missing_memo.md.gpg" }
+		)
+
+		MiniTest.expect.equality(result.ok, false)
+		MiniTest.expect.equality(result.err:find("memo", 1, true) ~= nil, true)
+		MiniTest.expect.equality(vim.fn.filereadable("/tmp/gpg_missing_memo.md.gpg"), 0)
+	end)
+
+	it("clears a cached passphrase when asynchronous decryption cannot start", function()
+		local encrypted = "/tmp/gpg_missing_memo_decrypt.gpg"
+		local passphrase = "sym-pass"
+		helpers.encrypt_symmetric_file(encrypted, "Hello world!", passphrase)
+
+		local result = child.lua(
+			[[
+        local encrypted, passphrase = ...
+        local memo_dir = vim.fn.fnamemodify(vim.fn.exepath("memo"), ":h")
+        local kept = vim.tbl_filter(function(entry)
+          return entry ~= memo_dir
+        end, vim.split(vim.env.PATH, ":", { trimempty = true }))
+
+        vim.env.PATH = table.concat(kept, ":")
+        local bufnr = vim.api.nvim_create_buf(true, false)
+        vim.b[bufnr].memo_symmetric_passphrase = passphrase
+
+        local called, callback_result = false, nil
+        local task = M.decrypt(encrypted, bufnr, nil, function(result)
+          called = true
+          callback_result = result
+        end)
+
+        local completed = task and task:wait()
+        vim.wait(1000, function()
+          return vim.b[bufnr].memo_symmetric_passphrase == nil
+        end)
+
+        return {
+          task_nil = task == nil,
+          completed_code = completed and completed.code,
+          called = called,
+          callback_code = callback_result and callback_result.code,
+          cached_passphrase = vim.b[bufnr].memo_symmetric_passphrase,
+        }
+      ]],
+			{ encrypted, passphrase }
+		)
+
+		MiniTest.expect.equality(result.task_nil, false)
+		MiniTest.expect.equality(result.completed_code, 127)
+		MiniTest.expect.equality(result.called, true)
+		MiniTest.expect.equality(result.callback_code, 127)
+		MiniTest.expect.equality(result.cached_passphrase, nil)
+	end)
+
+	it("returns a GPG startup error when packet inspection cannot start", function()
+		local encrypted = "/tmp/gpg_missing_gpg_decrypt.gpg"
+		helpers.create_gpg_key("missing-gpg@example.com")
+		helpers.encrypt_file(encrypted, "Hello world!")
+
+		local result = child.lua(
+			[[
+        local encrypted = ...
+        -- An empty PATH reliably makes the executable unavailable, including
+        -- when /bin and /usr/bin are separate PATH entries.
+        vim.env.PATH = ""
+        local task, err = M.decrypt(encrypted)
+        return { task_nil = task == nil, err = err }
+      ]],
+			{ encrypted }
+		)
+
+		MiniTest.expect.equality(result.task_nil, true)
+		MiniTest.expect.equality(result.err:find("gpg", 1, true) ~= nil, true)
+	end)
+
 	it("hands the passphrase of a passphrase note to memo on stdin", function()
 		local encrypted = "/tmp/gpg_symmetric.txt.gpg"
 		local passphrase = "sym-pass"
@@ -688,9 +780,20 @@ describe("gpg", function()
       local gpg = require("memo.gpg")
       local seen
       local original = vim.system
-      vim.system = function(_, opts)
+      vim.system = function(_, opts, on_exit)
         seen = opts
-        return { wait = function() return { code = 0, stdout = "", stderr = "" } end }
+        local result = { code = 0, stdout = "", stderr = "" }
+
+        if on_exit then
+          on_exit(result)
+        end
+
+        return {
+          wait = function()
+            return result
+          end,
+          close = function() end,
+        }
       end
 
       gpg.decrypt("whatever.gpg")
@@ -738,6 +841,36 @@ describe("gpg", function()
 		end, 6000)
 
 		MiniTest.expect.equality(child.lua_get("_G.result.code"), 124)
+	end)
+
+	it("cancels a decrypt when its task is closed", function()
+		local encrypted = "/tmp/gpg_cancel.txt.gpg"
+		helpers.create_gpg_key("cancel@example.com")
+		helpers.encrypt_file(encrypted, "Hello world!")
+
+		local fake_dir = vim.fn.tempname()
+		vim.fn.mkdir(fake_dir, "p")
+		helpers.write_file(fake_dir .. "/memo", "#!/bin/sh\nexec sleep 10\n")
+		vim.fn.system({ "chmod", "+x", fake_dir .. "/memo" })
+
+		child.lua(
+			[[
+        local encrypted, fake_dir = ...
+        _G.cancelled = false
+        require("memo.gpg").unlock_key = function() return true end
+        vim.env.PATH = fake_dir .. ":" .. vim.env.PATH
+
+        local task = require("memo.gpg").decrypt(encrypted)
+        task:close(function()
+          _G.cancelled = true
+        end)
+    ]],
+			{ encrypted, fake_dir }
+		)
+
+		child.wait_until(function()
+			return child.lua_get("_G.cancelled") == true
+		end, 6000)
 	end)
 
 	it("prompts once for a passphrase and keeps it in the buffer", function()
@@ -1291,9 +1424,9 @@ describe("gpg", function()
 			reads = reads + 1
 			return {
 				wait = function()
-					return { code = 2, stdout = "", stderr = "no valid OpenPGP data found" }
+					return { code = 2, signal = 0, stdout = "", stderr = "no valid OpenPGP data found" }
 				end,
-			}
+			} --[[@as vim.SystemObj]]
 		end
 
 		-- The file exists, so it could be cached: only the failed read keeps it

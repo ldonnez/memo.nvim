@@ -234,6 +234,38 @@ describe("crypto", function()
 			MiniTest.expect.equality(lines, { "Line 1", "Line 2", "Line 3", "" })
 		end)
 
+		it("decrypt_to_buffer: streams large output without dropping content", function()
+			local path = "/tmp/large_test.md.gpg"
+			local content = {}
+			for i = 1, 2000 do
+				content[i] = string.rep("x", 200) .. i
+			end
+			helpers.encrypt_file(path, table.concat(content, "\n") .. "\n")
+
+			child.lua(
+				[[
+        local path = ...
+        local bufnr = vim.api.nvim_create_buf(true, false)
+        vim.api.nvim_win_set_buf(0, bufnr)
+
+        M.decrypt_to_buffer(path, bufnr, function()
+          vim.b.decrypting = false
+        end)
+    ]],
+				{ path }
+			)
+
+			child.wait_until(function()
+				return child.b.decrypting == false
+			end)
+
+			local lines = child.api.nvim_buf_get_lines(0, 0, -1, false)
+
+			MiniTest.expect.equality(#lines, 2000)
+			MiniTest.expect.equality(lines[1], content[1])
+			MiniTest.expect.equality(lines[2000], content[2000])
+		end)
+
 		it("decrypt_to_buffer: safely ignores the result when the buffer was closed mid-decrypt", function()
 			child.cmd("messages clear")
 
