@@ -66,7 +66,7 @@ function M.setup()
 		options.extension = vim.g.memo_extension
 	end
 
-	if not vim.tbl_contains(options.supported_extensions, options.extension) then
+	if not vim.list_contains(options.supported_extensions, options.extension) then
 		table.insert(options.supported_extensions, options.extension)
 	end
 
