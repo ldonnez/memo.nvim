@@ -107,7 +107,7 @@ local function expand(template, source_path, source_line)
 					value = source_path or ""
 				elseif token == "capture" then
 					value = source_path
-							and ("[" .. vim.fn.fnamemodify(source_path, ":t") .. "](" .. vim.uri_from_fname(source_path) .. "#L" .. (source_line or 1) .. ")")
+							and ("[" .. vim.fn.fnamemodify(source_path, ":t") .. "](" .. vim.uri.from_fname(source_path) .. "#L" .. (source_line or 1) .. ")")
 						or ""
 				end
 				append(value == nil and template:sub(index, finish) or value)
