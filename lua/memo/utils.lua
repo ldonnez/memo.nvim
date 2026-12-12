@@ -55,8 +55,8 @@ end
 ---@param dir string
 ---@return boolean
 function M.is_in_dir(path, dir)
-	local abs_path = vim.fs.normalize(vim.fn.fnamemodify(path, ":p") --[[@as string]])
-	local abs_dir = vim.fs.normalize(vim.fn.fnamemodify(dir, ":p") --[[@as string]])
+	local abs_path = vim.fs.normalize(vim.fs.abspath(path))
+	local abs_dir = vim.fs.normalize(vim.fs.abspath(dir))
 	-- A trailing separator stops "/a/b" from matching "/a/bc". It also makes the
 	-- root directory work, where the separator is already the last character.
 	local prefix = abs_dir:sub(-1) == "/" and abs_dir or (abs_dir .. "/")
