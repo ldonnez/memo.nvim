@@ -116,7 +116,7 @@ function M.create(opts)
 	end
 
 	local source_path = vim.api.nvim_buf_get_name(source_buf)
-	local source_file = source_path ~= "" and vim.fs.normalize(vim.fn.fnamemodify(source_path, ":p")) or nil
+	local source_file = source_path ~= "" and vim.fs.normalize(vim.fs.abspath(source_path)) or nil
 
 	local filetype = (not prompt_path and utils.get_filetype(target_path)) or vim.bo[source_buf].filetype
 	local target_label = prompt_path and "Refile" or (target_path ~= "" and target_path or "Refile")
@@ -168,7 +168,7 @@ function M.create(opts)
 				return
 			end
 
-			local target_file = vim.fs.normalize(vim.fn.fnamemodify(path, ":p"))
+			local target_file = vim.fs.normalize(vim.fs.abspath(path))
 
 			if has_selection and config.remove_from_source and source_file == target_file then
 				message.defer_error("MemoRefile: destination must differ from the source buffer")

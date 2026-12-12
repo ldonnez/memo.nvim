@@ -26,8 +26,8 @@ local function escape_pattern(path)
 	)
 end
 
-local abs_notes = vim.fn.fnamemodify(notes_dir, ":p"):gsub("/$", "")
-local abs_scratch = vim.fn.fnamemodify(scratch_dir, ":p"):gsub("/$", "")
+local abs_notes = vim.fs.abspath(notes_dir):gsub("/+$", "")
+local abs_scratch = vim.fs.abspath(scratch_dir):gsub("/+$", "")
 
 -- Notes may live in subdirectories, so the pattern matches recursively.
 local patterns = { escape_pattern(abs_notes) .. "/**" }
