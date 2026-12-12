@@ -1,11 +1,10 @@
 local M = {}
 
----@param path string
+---@param absolute string
 ---@return boolean
-local function is_ignored(path)
+local function is_ignored(absolute)
 	-- `glob2regpat` anchors a leading `**` on a path separator, so the subject
-	-- must be absolute to match a bare basename.
-	local absolute = vim.fs.normalize(vim.fs.abspath(path))
+	-- must be absolute to match a bare basename. Callers pass a normalized path.
 	local config = require("memo.config")
 	local ignore_patterns = config.ignore_patterns
 
