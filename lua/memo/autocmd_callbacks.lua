@@ -5,7 +5,7 @@ local M = {}
 local function is_ignored(path)
 	-- `glob2regpat` anchors a leading `**` on a path separator, so the subject
 	-- must be absolute to match a bare basename.
-	local absolute = vim.fn.fnamemodify(path, ":p")
+	local absolute = vim.fs.normalize(vim.fs.abspath(path))
 	local config = require("memo.config")
 	local ignore_patterns = config.ignore_patterns
 
@@ -97,7 +97,7 @@ function M.on_read(args)
 	local bufnr = args.buf
 	local utils = require("memo.utils")
 	local crypto = require("memo.crypto")
-	local file = vim.fn.fnamemodify(args.file, ":p")
+	local file = vim.fs.normalize(vim.fs.abspath(args.file))
 
 	if is_directory(file) then
 		return
@@ -163,7 +163,7 @@ function M.on_write(args)
 	local utils = require("memo.utils")
 	local note_io = require("memo.note_io")
 	local message = require("memo.message")
-	local file = vim.fn.fnamemodify(args.file, ":p")
+	local file = vim.fs.normalize(vim.fs.abspath(args.file))
 
 	if is_directory(file) then
 		return

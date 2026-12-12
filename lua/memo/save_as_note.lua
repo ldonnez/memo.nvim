@@ -22,7 +22,7 @@ function M.create(opts)
 	local bufnr = vim.api.nvim_get_current_buf()
 	local current = vim.api.nvim_buf_get_name(bufnr)
 
-	local default_name = utils.strip_extension(vim.fn.fnamemodify(current, ":t"))
+	local default_name = utils.strip_extension(vim.fs.basename(current))
 	local default_path = utils.build_note_path(default_name)
 	local target = utils.prompt_note_path(default_path, "MemoSaveAsNote")
 

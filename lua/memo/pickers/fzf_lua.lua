@@ -85,7 +85,7 @@ function M.scratch_files_opts(opts)
 			},
 		},
 		fn_transform = function(file)
-			return scratch.display_scratch(vim.fn.fnamemodify(file, ":t"))
+			return scratch.display_scratch(vim.fs.basename(file))
 		end,
 		_fmt = {
 			from = scratch.filename_from_display,

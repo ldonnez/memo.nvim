@@ -87,7 +87,7 @@ function M.archive(opts)
 		return false
 	end
 
-	local path = vim.fn.fnamemodify(name, ":p")
+	local path = vim.fs.normalize(vim.fs.abspath(name))
 	local stat = vim.uv.fs_stat(path)
 
 	if (stat and stat.type ~= "file") or not utils.is_in_dir(path, config.notes_dir) then

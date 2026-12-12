@@ -37,7 +37,7 @@ function M.for_buffer(opts)
 
 	return M.new({
 		template = opts.template,
-		source_path = source_path ~= "" and vim.fn.fnamemodify(source_path, ":p") or nil,
+		source_path = source_path ~= "" and vim.fs.normalize(vim.fs.abspath(source_path)) or nil,
 		source_line = source_line,
 	})
 end
@@ -102,12 +102,12 @@ local function expand(template, source_path, source_line)
 				elseif token == "yank" then
 					value = table.concat(vim.fn.getreg('"', 1, true), "\n")
 				elseif token == "filename" then
-					value = source_path and vim.fn.fnamemodify(source_path, ":t") or ""
+					value = source_path and vim.fs.basename(source_path) or ""
 				elseif token == "filepath" then
 					value = source_path or ""
 				elseif token == "capture" then
 					value = source_path
-							and ("[" .. vim.fn.fnamemodify(source_path, ":t") .. "](" .. vim.uri.from_fname(source_path) .. "#L" .. (source_line or 1) .. ")")
+							and ("[" .. vim.fs.basename(source_path) .. "](" .. vim.uri.from_fname(source_path) .. "#L" .. (source_line or 1) .. ")")
 						or ""
 				end
 				append(value == nil and template:sub(index, finish) or value)
