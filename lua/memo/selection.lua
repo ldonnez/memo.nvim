@@ -31,7 +31,7 @@ function M.resolve(bufnr, opts)
 		return resolve_range(bufnr, opts.line1, opts.line2)
 	end
 
-	local mode = vim.fn.mode()
+	local mode = vim.api.nvim_get_mode().mode
 
 	if not mode:match("[vV]") then
 		return nil
