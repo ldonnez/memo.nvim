@@ -5,7 +5,7 @@ local M = {}
 ---@param path string
 ---@return string? ext nil when the path carries no note extension
 function M.get_extension(path)
-	local ext = path:match("%.(%a+)$")
+	local ext = vim.fs.ext(path)
 
 	return ext and vim.tbl_contains(require("memo.config").supported_extensions, ext) and ext or nil
 end
