@@ -24,7 +24,7 @@ local function show_preview_message(bufnr, message)
 	end
 
 	vim.bo[bufnr].modifiable = true
-	vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { message })
+	vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, message)
 	vim.bo[bufnr].modifiable = false
 	vim.bo[bufnr].modified = false
 end
