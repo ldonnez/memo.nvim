@@ -1,5 +1,5 @@
-if vim.fn.has("nvim-0.11") ~= 1 then
-	vim.notify("Memo requires neovim >= v0.11", vim.log.levels.ERROR, { title = "memo.nvim" })
+if vim.fn.has("nvim-0.13") ~= 1 then
+	vim.notify("Memo requires neovim >= v0.13", vim.log.levels.ERROR, { title = "memo.nvim" })
 	return
 end
 
