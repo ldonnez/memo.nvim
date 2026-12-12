@@ -104,48 +104,16 @@ local function append_to_buffer(bufnr, text, first_write)
 
 	if first_write then
 		vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, text)
-	elseif text ~= "" then
-		vim.api.nvim_buf_set_lines(bufnr, -1, -1, false, text)
+	else
+		local row = vim.api.nvim_buf_line_count(bufnr) - 1
+		local line = vim.api.nvim_buf_get_lines(bufnr, row, -1, false)[1]
+		vim.api.nvim_buf_set_lines(bufnr, row, -1, false, line .. text)
 	end
 
 	vim.bo[bufnr].modifiable = false
 	vim.bo[bufnr].modified = false
 
 	return false
-end
-
---- Extracts the complete lines from buffered output, retaining any
---- unterminated tail for the next batch. When emit_partial is true, also emits
---- that tail (used when the stream ends). This helper does not access editor
---- or process state. The lines keep their newlines, so they can be handed to
---- nvim_buf_set_lines as one string.
---- @param chunks string[] raw chunks buffered since the last split
---- @param remainder string the unterminated tail from the previous split
---- @param emit_partial boolean whether to also emit the unterminated tail
---- @return string lines complete lines, or "" when there are none
---- @return string remainder
-local function take_lines(chunks, remainder, emit_partial)
-	local text = remainder
-
-	if #chunks > 0 then
-		text = text .. table.concat(chunks)
-	end
-
-	if text == "" then
-		return "", remainder
-	end
-
-	if emit_partial then
-		return text, ""
-	end
-
-	local last_newline = text:find("\n[^\n]*$")
-
-	if not last_newline then
-		return "", text
-	end
-
-	return text:sub(1, last_newline), text:sub(last_newline + 1)
 end
 
 --- Decrypts a file into a buffer while streaming stdout.
@@ -158,13 +126,11 @@ end
 --- @return vim.async.Task<vim.SystemCompleted?>? obj the decrypt task, nil when cancelled or GPG preflight fails
 function M.decrypt_to_buffer(path, bufnr, on_exit)
 	local pending = {}
-	local remainder = ""
 	local first_write = true
 	local scheduled = false
 
-	local function drain(emit_partial)
-		local text, new_remainder = take_lines(pending, remainder, emit_partial)
-		remainder = new_remainder
+	local function drain()
+		local text = table.concat(pending)
 		pending = {}
 
 		first_write = append_to_buffer(bufnr, text, first_write)
@@ -172,7 +138,7 @@ function M.decrypt_to_buffer(path, bufnr, on_exit)
 
 	local function flush()
 		scheduled = false
-		drain(false)
+		drain()
 	end
 
 	local function finish(result, err)
@@ -182,7 +148,7 @@ function M.decrypt_to_buffer(path, bufnr, on_exit)
 			end
 
 			if result then
-				drain(true)
+				drain()
 			end
 			vim.bo[bufnr].modifiable = false
 			vim.bo[bufnr].modified = false
@@ -198,8 +164,7 @@ function M.decrypt_to_buffer(path, bufnr, on_exit)
 
 			pending[#pending + 1] = data
 
-			-- Flush only when a complete line arrives; chunks without a newline
-			-- stay buffered until a later chunk completes the line.
+			-- Batch buffer updates until output contains a newline.
 			if not scheduled and data:find("\n", 1, true) then
 				scheduled = true
 				vim.schedule(flush)
@@ -212,7 +177,6 @@ function M.decrypt_to_buffer(path, bufnr, on_exit)
 
 	if not task then
 		-- No process callback will run if startup was cancelled or failed.
-		-- Finish through the same scheduled path used for process completion.
 		finish(nil, startup_err)
 	end
 

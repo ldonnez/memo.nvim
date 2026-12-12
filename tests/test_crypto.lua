@@ -210,7 +210,9 @@ describe("crypto", function()
         -- We mock gpg call to return chunks
         gpg.decrypt = function(path, bufnr, opts, on_exit)
           opts.stdout(nil, "Line 1\nLi")
+          vim.wait(10)
           opts.stdout(nil, "ne 2\nLine 3")
+          vim.wait(10)
           opts.stdout(nil, "\n\n")
 
           on_exit({ code = 0 })
@@ -232,6 +234,33 @@ describe("crypto", function()
 			local lines = child.api.nvim_buf_get_lines(0, 0, -1, false)
 
 			MiniTest.expect.equality(lines, { "Line 1", "Line 2", "Line 3", "" })
+		end)
+
+		it("decrypt_to_buffer: preserves blank lines split across output callbacks", function()
+			child.lua([[
+			local gpg = require("memo.gpg")
+			local bufnr = vim.api.nvim_create_buf(true, false)
+			vim.api.nvim_win_set_buf(0, bufnr)
+
+			gpg.decrypt = function(_, _, opts, on_exit)
+				opts.stdout(nil, "Line 1\n")
+				opts.stdout(nil, "\n")
+				opts.stdout(nil, "Line 2")
+				opts.stdout(nil, "\n")
+				on_exit({ code = 0 })
+				return true
+			end
+
+			M.decrypt_to_buffer("/tmp/chunk-boundaries.gpg", bufnr, function()
+				vim.b.decrypting = false
+			end)
+		]])
+
+			child.wait_until(function()
+				return child.b.decrypting == false
+			end)
+
+			MiniTest.expect.equality(child.api.nvim_buf_get_lines(0, 0, -1, false), { "Line 1", "", "Line 2" })
 		end)
 
 		it("decrypt_to_buffer: streams large output without dropping content", function()
