@@ -229,7 +229,7 @@ function M.kill_gpg_agent()
 end
 
 --- Directory the test env is rooted at. Unique per run,
-local TEST_HOME = "/tmp/memo-test-" .. vim.fn.getpid() .. "-" .. vim.uv.hrtime()
+local TEST_HOME = "/tmp/memo-test-" .. vim.fs.slug(vim.fn.getpid() .. "-" .. vim.uv.hrtime())
 
 --- @return string
 local function test_home()
