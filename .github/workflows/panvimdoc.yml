@@ -24,7 +24,7 @@ jobs:
         with:
           vimdoc: memo
           description: "Seamless Neovim interface for memo, a CLI-based encrypted notes system"
-          version: "NVIM v0.11.5"
+          version: "NVIM v0.13.0"
           toc: true
           demojify: true
           treesitter: true
