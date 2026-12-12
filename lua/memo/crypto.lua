@@ -89,23 +89,23 @@ function M.decrypt_to_stdout(path, bufnr)
 	return process_result(obj and obj:wait(), err, decrypt_failure_reason)
 end
 
---- Appends lines to a buffer, replacing its content on the first write.
+--- Appends text to a buffer, replacing its content on the first write.
 --- Returns whether the next write should replace the buffer.
 ---@param bufnr integer
----@param lines string[]
+---@param text string
 ---@param first_write boolean
 ---@return boolean first_write
-local function append_to_buffer(bufnr, lines, first_write)
-	if not vim.api.nvim_buf_is_valid(bufnr) or (#lines == 0 and not first_write) then
+local function append_to_buffer(bufnr, text, first_write)
+	if not vim.api.nvim_buf_is_valid(bufnr) or (text == "" and not first_write) then
 		return first_write
 	end
 
 	vim.bo[bufnr].modifiable = true
 
 	if first_write then
-		vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
-	elseif #lines > 0 then
-		vim.api.nvim_buf_set_lines(bufnr, -1, -1, false, lines)
+		vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, text)
+	elseif text ~= "" then
+		vim.api.nvim_buf_set_lines(bufnr, -1, -1, false, text)
 	end
 
 	vim.bo[bufnr].modifiable = false
@@ -114,15 +114,17 @@ local function append_to_buffer(bufnr, lines, first_write)
 	return false
 end
 
---- Splits buffered output into complete lines, retaining any unterminated
---- tail for the next batch. When emit_partial is true, also emits that tail
---- (used when the stream ends). This helper does not access editor or process state.
+--- Extracts the complete lines from buffered output, retaining any
+--- unterminated tail for the next batch. When emit_partial is true, also emits
+--- that tail (used when the stream ends). This helper does not access editor
+--- or process state. The lines keep their newlines, so they can be handed to
+--- nvim_buf_set_lines as one string.
 --- @param chunks string[] raw chunks buffered since the last split
 --- @param remainder string the unterminated tail from the previous split
 --- @param emit_partial boolean whether to also emit the unterminated tail
---- @return string[] lines
+--- @return string lines complete lines, or "" when there are none
 --- @return string remainder
-local function split_lines(chunks, remainder, emit_partial)
+local function take_lines(chunks, remainder, emit_partial)
 	local text = remainder
 
 	if #chunks > 0 then
@@ -130,18 +132,20 @@ local function split_lines(chunks, remainder, emit_partial)
 	end
 
 	if text == "" then
-		return {}, remainder
+		return "", remainder
 	end
 
-	local lines = vim.split(text, "\n", { plain = true })
-	remainder = table.remove(lines)
-
-	if emit_partial and remainder ~= "" then
-		lines[#lines + 1] = remainder
-		remainder = ""
+	if emit_partial then
+		return text, ""
 	end
 
-	return lines, remainder
+	local last_newline = text:find("\n[^\n]*$")
+
+	if not last_newline then
+		return "", text
+	end
+
+	return text:sub(1, last_newline), text:sub(last_newline + 1)
 end
 
 --- Decrypts a file into a buffer while streaming stdout.
@@ -159,11 +163,11 @@ function M.decrypt_to_buffer(path, bufnr, on_exit)
 	local scheduled = false
 
 	local function drain(emit_partial)
-		local lines, new_remainder = split_lines(pending, remainder, emit_partial)
+		local text, new_remainder = take_lines(pending, remainder, emit_partial)
 		remainder = new_remainder
 		pending = {}
 
-		first_write = append_to_buffer(bufnr, lines, first_write)
+		first_write = append_to_buffer(bufnr, text, first_write)
 	end
 
 	local function flush()
