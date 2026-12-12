@@ -1,5 +1,7 @@
 local M = {}
 
+local async = vim.async
+
 --- What gpg-agent knows, shared by every caller: the recipients of a note and
 --- which keys its cache holds. See `memo.gpg_cache`.
 local cache = require("memo.gpg_cache").new()
@@ -17,19 +19,53 @@ local NO_MATCH = "the passphrases do not match"
 --- Milliseconds a decrypt may run before gpg is killed.
 local DECRYPT_TIMEOUT_MS = 30000
 
---- Runs a command with the passphrase on the first line of its stdin, followed
---- by optional content (a note being encrypted). This keeps the passphrase out
---- of the environment, the argument list and the disk.
+--- Runs a command to completion from synchronous code. `on_start` runs
+--- once the process exists, allowing callers to write to its stdin.
 --- @param cmd string[]
---- @param passphrase string
---- @param input? string[] content to write after the passphrase
 --- @param opts? vim.SystemOpts
---- @param on_exit? fun(obj: vim.SystemCompleted)
---- @return vim.SystemObj
-local function run_with_passphrase(cmd, passphrase, input, opts, on_exit)
-	local all = vim.tbl_extend("force", opts or {}, { stdin = true })
-	local obj = vim.system(cmd, all, on_exit)
+--- @param on_start? fun(obj: vim.SystemObj)
+--- @return vim.SystemCompleted
+local function run_process(cmd, opts, on_start)
+	local obj = vim.system(cmd, opts)
 
+	if on_start then
+		on_start(obj)
+	end
+
+	return obj:wait()
+end
+
+--- Runs a command and awaits its completion. `on_start` runs once the process
+--- exists and before it is awaited, so callers can stream input to it.
+--- @async
+--- @param cmd string[]
+--- @param opts? vim.SystemOpts
+--- @param on_start? fun(obj: vim.SystemObj)
+--- @return vim.SystemCompleted
+local function await_process(cmd, opts, on_start)
+	local ok, result = async.pawait(function(done)
+		local obj = vim.system(cmd, opts, done)
+
+		if on_start then
+			on_start(obj)
+		end
+
+		return obj --[[@as vim.async.Closable]]
+	end)
+
+	if not ok then
+		return { code = 127, signal = 0, stderr = tostring(result) }
+	end
+
+	return result --[[@as vim.SystemCompleted]]
+end
+
+--- Writes a passphrase and optional content to the command's stdin, then
+--- closes it.
+--- @param obj vim.SystemObj
+--- @param passphrase string
+--- @param input? string[]
+local function write_passphrase(obj, passphrase, input)
 	obj:write(passphrase .. "\n")
 
 	if input and #input > 0 then
@@ -37,8 +73,37 @@ local function run_with_passphrase(cmd, passphrase, input, opts, on_exit)
 	end
 
 	obj:write(nil)
+end
 
-	return obj
+--- Runs a command with the passphrase on the first line of its stdin, followed
+--- by optional content (a note being encrypted). This keeps the passphrase out
+--- of the environment, the argument list and the disk.
+--- @async
+--- @param cmd string[]
+--- @param passphrase string
+--- @param input? string[] content to write after the passphrase
+--- @param opts? vim.SystemOpts
+--- @return vim.SystemCompleted result
+local function await_with_passphrase(cmd, passphrase, input, opts)
+	local all = vim.tbl_extend("force", opts or {}, { stdin = true })
+
+	return await_process(cmd, all, function(obj)
+		write_passphrase(obj, passphrase, input)
+	end)
+end
+
+--- Synchronous counterpart to await_with_passphrase.
+--- @param cmd string[]
+--- @param passphrase string
+--- @param input? string[]
+--- @param opts? vim.SystemOpts
+--- @return vim.SystemCompleted
+local function run_with_passphrase(cmd, passphrase, input, opts)
+	local all = vim.tbl_extend("force", opts or {}, { stdin = true })
+
+	return run_process(cmd, all, function(obj)
+		write_passphrase(obj, passphrase, input)
+	end)
 end
 
 --- Check if a specific key (or default) is unlocked in gpg-agent.
@@ -53,7 +118,7 @@ local function is_key_unlocked(id)
 			table.insert(cmd, 4, key)
 		end
 
-		return vim.system(cmd):wait().code == 0
+		return run_process(cmd).code == 0
 	end)
 end
 
@@ -65,13 +130,13 @@ local function get_key_info(id)
 		return nil
 	end
 
-	local obj = vim.system({
+	local obj = run_process({
 		"gpg",
 		"--batch",
 		"--with-colons",
 		"--list-secret-keys",
 		id .. "!",
-	}, { text = true }):wait()
+	}, { text = true })
 
 	if obj.code ~= 0 then
 		return nil
@@ -120,7 +185,7 @@ local function cache_passphrase(pass, id)
 		table.insert(cmd, 8, id)
 	end
 
-	local result = run_with_passphrase(cmd, pass):wait()
+	local result = run_with_passphrase(cmd, pass)
 
 	if result.code ~= 0 then
 		return nil, result
@@ -202,10 +267,10 @@ end
 --- @return { symmetric: boolean, key_ids: string[] }
 local function read_packets(path)
 	return cache:packets(path, function(checked)
-		local obj = vim.system(
+		local obj = run_process(
 			{ "gpg", "--batch", "--list-packets", "--pinentry-mode=loopback", "--no-tty", checked },
 			{ text = true }
-		):wait()
+		)
 
 		-- The packets go to stdout, the recipient key IDs to stderr.
 		local stderr = obj.stderr or ""
@@ -360,7 +425,7 @@ function M.encrypt(path, input, opts)
 		or not opts.force_mode and (is_symmetric(path) or new_passphrase)
 
 	if not passphrase_mode then
-		return vim.system({ "memo", "encrypt", path }, { stdin = input }):wait()
+		return run_process({ "memo", "encrypt", path }, { stdin = input })
 	end
 
 	local passphrase, err = get_symmetric_passphrase(path, opts.bufnr, new_passphrase)
@@ -379,21 +444,26 @@ function M.encrypt(path, input, opts)
 		{ "memo", "encrypt", "--symmetric", path, "--passphrase-fd", PASSPHRASE_FD },
 		passphrase,
 		input
-	):wait()
+	)
 end
 
 --- Decrypts a note with its passphrase or an unlocked key.
---- The callback reports only a decryption process that actually ran.
+--- Returns a task that completes with the decryption result, or nil if
+--- decryption was cancelled or GPG preflight could not start.
 --- @param path string the note to decrypt
 --- @param bufnr? integer buffer that keeps the passphrase of a passphrase note
 --- @param opts? vim.SystemOpts
---- @param on_exit? fun(obj: vim.SystemCompleted) called when decryption finishes
---- @return vim.SystemObj? obj the decrypt process, nil when none started
+--- @param on_exit? fun(obj: vim.SystemCompleted?) called when decryption finishes
+--- @return vim.async.Task<vim.SystemCompleted?>? obj the decrypt task, nil when cancelled or preflight fails
 --- @return string? err key-unlock failure; nil when cancelled
 function M.decrypt(path, bufnr, opts, on_exit)
 	opts = vim.tbl_extend("keep", opts or {}, { timeout = DECRYPT_TIMEOUT_MS })
 
-	local packets = read_packets(path)
+	local ok, packets = pcall(read_packets, path)
+
+	if not ok then
+		return nil, "GPG: " .. tostring(packets)
+	end
 
 	if packets.symmetric then
 		local passphrase = get_symmetric_passphrase(path, bufnr, false)
@@ -404,7 +474,9 @@ function M.decrypt(path, bufnr, opts, on_exit)
 
 		local cmd = { "memo", "decrypt", path, "--passphrase-fd", PASSPHRASE_FD }
 
-		return run_with_passphrase(cmd, passphrase, nil, opts, function(result)
+		return async.run(function()
+			local result = await_with_passphrase(cmd, passphrase, nil, opts)
+
 			if result.code ~= 0 then
 				vim.schedule(function()
 					forget_symmetric_passphrase(bufnr)
@@ -414,10 +486,16 @@ function M.decrypt(path, bufnr, opts, on_exit)
 			if on_exit then
 				on_exit(result)
 			end
-		end)
+
+			return result
+		end) --[[@as vim.async.Task<vim.SystemCompleted?>]]
 	end
 
-	local unlocked, err = M.unlock_key(path)
+	local unlock_ok, unlocked, err = pcall(M.unlock_key, path)
+
+	if not unlock_ok then
+		return nil, "GPG: " .. tostring(unlocked)
+	end
 
 	if not unlocked then
 		return nil, err
@@ -425,7 +503,9 @@ function M.decrypt(path, bufnr, opts, on_exit)
 
 	local keyids = packets.key_ids
 
-	return vim.system({ "memo", "decrypt", path }, opts, function(result)
+	return async.run(function()
+		local result = await_process({ "memo", "decrypt", path }, opts)
+
 		-- A cached unlock that no longer holds makes the decrypt fail; drop it.
 		if result.code ~= 0 then
 			forget_unlocked_keys(keyids)
@@ -434,7 +514,9 @@ function M.decrypt(path, bufnr, opts, on_exit)
 		if on_exit then
 			on_exit(result)
 		end
-	end)
+
+		return result
+	end) --[[@as vim.async.Task<vim.SystemCompleted?>]]
 end
 
 return M

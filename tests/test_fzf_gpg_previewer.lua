@@ -147,7 +147,7 @@ describe("fzf_gpg_previewer", function()
               on_exit({ code = 0 }, nil)
             end)
 
-            return { kill = function() _G.killed = true end }
+            return { close = function() _G.killed = true end }
           end
 
           _G.previewer:populate_preview_buf(path)
@@ -181,7 +181,7 @@ describe("fzf_gpg_previewer", function()
               on_exit(nil, "GPG: incorrect passphrase")
             end)
 
-            return { kill = function() end }
+            return { close = function() end }
           end
 
           _G.previewer:populate_preview_buf(path)
@@ -238,7 +238,7 @@ describe("fzf_gpg_previewer", function()
 				[[
           local path = ...
           require("memo.crypto").decrypt_to_buffer = function()
-            return { kill = function() _G.killed = true end }
+            return { close = function() _G.killed = true end }
           end
 
           _G.previewer:populate_preview_buf(path)
@@ -262,7 +262,7 @@ describe("fzf_gpg_previewer", function()
 				[[
           local path = ...
           require("memo.crypto").decrypt_to_buffer = function()
-            return { kill = function() _G.killed = true end }
+            return { close = function() _G.killed = true end }
           end
 
           _G.previewer:populate_preview_buf(path)
@@ -286,7 +286,7 @@ describe("fzf_gpg_previewer", function()
           _G.exit_callbacks = {}
           require("memo.crypto").decrypt_to_buffer = function(_, _, on_exit)
             _G.exit_callbacks[#_G.exit_callbacks + 1] = on_exit
-            return { kill = function() end }
+            return { close = function() end }
           end
 
           _G.previewer:populate_preview_buf(path)
@@ -387,7 +387,7 @@ describe("fzf_gpg_previewer", function()
               on_exit({ code = 0 }, nil)
             end)
 
-            return { kill = function() end }
+            return { close = function() end }
           end
 
           _G.previewer:populate_preview_buf(path)

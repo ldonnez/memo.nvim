@@ -84,9 +84,9 @@ end
 --- @return vim.SystemCompleted? result the successful decrypt, nil otherwise
 --- @return string? err the reason to report, nil when there is nothing to say
 function M.decrypt_to_stdout(path, bufnr)
-	local obj, err = gpg.decrypt(path, bufnr)
+	local task, err = gpg.decrypt(path, bufnr)
 
-	return process_result(obj and obj:wait(), err, decrypt_failure_reason)
+	return process_result(task and task:wait(), err, decrypt_failure_reason)
 end
 
 --- Appends text to a buffer, replacing its content on the first write.
@@ -149,13 +149,13 @@ local function take_lines(chunks, remainder, emit_partial)
 end
 
 --- Decrypts a file into a buffer while streaming stdout.
---- Calls on_exit once the operation finishes, including startup failures and
---- passphrase cancellation; cancellation is reported as nil, nil. The returned
---- process object is nil when no process started.
+--- Calls on_exit once the operation finishes, including asynchronous process
+--- startup failures and passphrase cancellation. The returned task is nil when
+--- cancelled or GPG preflight fails; closing it stops the decrypt.
 --- @param path string The path to the encrypted file.
 --- @param bufnr integer The buffer handle to write into.
 --- @param on_exit fun(result: vim.SystemCompleted?, err: string?)
---- @return vim.SystemObj? obj the decrypt process, nil when none started
+--- @return vim.async.Task<vim.SystemCompleted?>? obj the decrypt task, nil when cancelled or GPG preflight fails
 function M.decrypt_to_buffer(path, bufnr, on_exit)
 	local pending = {}
 	local remainder = ""
@@ -190,7 +190,7 @@ function M.decrypt_to_buffer(path, bufnr, on_exit)
 		end)
 	end
 
-	local obj, startup_err = gpg.decrypt(path, bufnr, {
+	local task, startup_err = gpg.decrypt(path, bufnr, {
 		stdout = function(_, data)
 			if not data or data == "" then
 				return
@@ -205,18 +205,18 @@ function M.decrypt_to_buffer(path, bufnr, on_exit)
 				vim.schedule(flush)
 			end
 		end,
-	}, function(result)
-		local ok, err = process_result(result, nil, decrypt_failure_reason)
-		finish(ok, err)
+	}, function(result, err)
+		local ok, reason = process_result(result, err, decrypt_failure_reason)
+		finish(ok, reason)
 	end)
 
-	if not obj then
+	if not task then
 		-- No process callback will run if startup was cancelled or failed.
 		-- Finish through the same scheduled path used for process completion.
 		finish(nil, startup_err)
 	end
 
-	return obj
+	return task
 end
 
 return M

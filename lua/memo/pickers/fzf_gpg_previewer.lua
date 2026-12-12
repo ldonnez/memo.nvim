@@ -103,12 +103,12 @@ function GpgPreviewer:populate_preview_buf(entry_str)
 				self.stop_job = nil
 			end
 
-			pcall(obj.kill, obj, 15)
+			pcall(obj.close, obj)
 		end,
 	})
 
 	self.stop_job = function()
-		pcall(obj.kill, obj, 15)
+		pcall(obj.close, obj)
 	end
 end
 
