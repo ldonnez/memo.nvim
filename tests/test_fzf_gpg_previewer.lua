@@ -200,6 +200,36 @@ describe("fzf_gpg_previewer", function()
 			MiniTest.expect.equality(child.lua_get("_G.posted == true"), false)
 		end)
 
+		it("shows a multiline decryption error in the preview buffer", function()
+			local path = write_note("secret.md.gpg")
+
+			new_previewer({ cwd = NOTES_DIR })
+			child.lua(
+				[[
+          local path = ...
+          require("memo.crypto").decrypt_to_buffer = function(_, _, on_exit)
+            vim.schedule(function()
+              on_exit(nil, "GPG: incorrect passphrase\nGPG: decryption failed")
+            end)
+
+            return { close = function() end }
+          end
+
+          _G.previewer:populate_preview_buf(path)
+        ]],
+				{ path }
+			)
+
+			child.wait_until(function()
+				return child.lua_get("_G.previewer.stop_job == nil")
+			end)
+
+			MiniTest.expect.equality(
+				child.lua_get("vim.api.nvim_buf_get_lines(_G.tmpbuf, 0, -1, false)"),
+				{ "GPG: incorrect passphrase", "GPG: decryption failed" }
+			)
+		end)
+
 		it("shows a placeholder while decryption is in flight", function()
 			local path = write_note("pending.md.gpg")
 
