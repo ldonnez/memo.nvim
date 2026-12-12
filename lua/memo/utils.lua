@@ -124,7 +124,7 @@ function M.build_note_path(name)
 		return ""
 	end
 
-	local path = notes_dir .. "/" .. name
+	local path = vim.fs.joinpath(notes_dir, name)
 
 	local resolved = M.resolve_note_file(path)
 
@@ -146,7 +146,7 @@ function M.resolve_note_path(path)
 	local expanded = vim.fn.expand(path) --[[@as string]]
 
 	if expanded ~= "" then
-		local target = expanded:sub(1, 1) == "/" and expanded or (notes_dir .. "/" .. expanded)
+		local target = expanded:sub(1, 1) == "/" and expanded or vim.fs.joinpath(notes_dir, expanded)
 		local note_path = M.resolve_note_file(target)
 
 		if M.is_in_dir(note_path, notes_dir) then

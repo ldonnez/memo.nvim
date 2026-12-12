@@ -165,7 +165,7 @@ local function get_symmetric_passphrase(path, bufnr, confirm)
 		return cached
 	end
 
-	local name = vim.fn.fnamemodify(path, ":t")
+	local name = vim.fs.basename(path)
 	local pass = M.prompt_passphrase(("note %s (symmetric)"):format(name))
 
 	if pass == "" then
