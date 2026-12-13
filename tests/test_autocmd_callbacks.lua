@@ -195,6 +195,31 @@ describe("autocmd", function()
 		MiniTest.expect.equality(new_buffer_name_after_write, plain .. ".asc")
 	end)
 
+	it("does not overwrite a note that is already open in another buffer", function()
+		local plain = vim.env.NOTES_DIR .. "/already-open.md"
+		local encrypted = plain .. ".asc"
+
+		helpers.write_file(plain, "Plaintext original")
+		helpers.encrypt_file(encrypted, "Encrypted original")
+
+		child.cmd("edit " .. vim.fn.fnameescape(encrypted))
+		child.wait_until(function()
+			return child.b.decrypting == false
+		end)
+
+		child.cmd("edit " .. vim.fn.fnameescape(plain))
+		child.api.nvim_buf_set_lines(0, 0, -1, false, { "Updated plaintext" })
+		child.cmd("write")
+
+		child.wait_until(function()
+			return child.cmd_capture("messages"):find("already open in another buffer", 1, true) ~= nil
+		end)
+
+		MiniTest.expect.equality(child.api.nvim_buf_get_name(0), plain)
+		MiniTest.expect.equality(vim.fn.readfile(plain), { "Plaintext original" })
+		MiniTest.expect.equality(helpers.decrypt_file(encrypted).stdout, "Encrypted original\n")
+	end)
+
 	it("automatically encrypts a new .md file saved in notes dir", function()
 		local plain = vim.env.NOTES_DIR .. "/new_note.md"
 		local encrypted = plain .. ".asc"
