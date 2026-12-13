@@ -29,7 +29,7 @@ local DEFAULTS = {
 ---@field prepend? boolean insert content before existing destination content
 ---@field target_header? string insert content below this exact header, creating it when missing
 ---@field remove_from_source? boolean remove the selection after writing; defaults to false
----@field template? string template with `${cursor}` and date/time placeholders; selected text is inserted at the cursor marker
+---@field template? string template with ${cursor} and date/time placeholders; selected text is inserted at the cursor marker
 ---@field padding? MemoRefilePadding blank lines above and below the refiled content
 ---@field encryption? GpgEncryptOpts how to encrypt a new destination, "key" when omitted; existing destinations keep their mode
 ---@field window? MemoWindowConfig Window configuration
@@ -50,11 +50,12 @@ local function resolve_target(target_path, prompt_path)
 end
 
 ---@param config RefileConfig
----@param filetype string
+---@param target_path string?
+---@param source_buf integer
 ---@param name string
 ---@return integer buf
 ---@return integer win
-local function create_refile_window(config, filetype, name)
+local function create_refile_window(config, target_path, source_buf, name)
 	local buf = vim.api.nvim_create_buf(false, true)
 	vim.api.nvim_exec_autocmds("BufReadPre", { buffer = buf, modeline = false })
 
@@ -66,7 +67,7 @@ local function create_refile_window(config, filetype, name)
 	vim.bo[buf].swapfile = false
 	vim.bo[buf].undofile = false
 	vim.bo[buf].fileencoding = "utf-8"
-	vim.bo[buf].filetype = filetype
+	vim.bo[buf].filetype = (target_path and utils.get_filetype(target_path)) or vim.bo[source_buf].filetype
 	vim.api.nvim_buf_set_name(buf, name)
 	vim.api.nvim_exec_autocmds("BufReadPost", { buffer = buf, modeline = false })
 
@@ -118,10 +119,9 @@ function M.create(opts)
 	local source_path = vim.api.nvim_buf_get_name(source_buf)
 	local source_file = source_path ~= "" and vim.fs.normalize(vim.fs.abspath(source_path)) or nil
 
-	local filetype = (not prompt_path and utils.get_filetype(target_path)) or vim.bo[source_buf].filetype
 	local target_label = prompt_path and "Refile" or (target_path ~= "" and target_path or "Refile")
 	local name = ("MemoRefile://%s"):format(target_label)
-	local buf, refile_win = create_refile_window(config, filetype, name)
+	local buf, refile_win = create_refile_window(config, not prompt_path and target_path or nil, source_buf, name)
 	local template = Template.for_buffer({
 		template = config.template,
 		bufnr = source_buf,
