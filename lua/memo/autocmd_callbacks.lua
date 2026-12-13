@@ -132,7 +132,7 @@ function M.on_read(args)
 	vim.b[bufnr].decrypting = true
 	vim.api.nvim_exec_autocmds("BufReadPre", { buffer = bufnr, modeline = false })
 
-	crypto.decrypt_to_buffer(note_path, bufnr, function(result, err)
+	local task = crypto.decrypt_to_buffer(note_path, bufnr, function(result, err)
 		if not result then
 			if err then
 				utils.drop_buffer_with_error(bufnr, err)
@@ -152,6 +152,16 @@ function M.on_read(args)
 			prepare_buffer_for_edit(bufnr)
 		end)
 	end)
+
+	vim.api.nvim_create_autocmd("BufDelete", {
+		buffer = bufnr,
+		once = true,
+		callback = function()
+			if task then
+				task:close()
+			end
+		end,
+	})
 
 	vim.api.nvim_exec_autocmds("BufReadPost", { buffer = bufnr, modeline = false })
 end
