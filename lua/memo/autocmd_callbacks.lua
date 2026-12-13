@@ -134,17 +134,17 @@ function M.on_read(args)
 
 	local task = crypto.decrypt_to_buffer(note_path, bufnr, function(result, err)
 		if not result then
-			if err then
-				utils.drop_buffer_with_error(bufnr, err)
-				return
-			end
-
-			-- A dismissed prompt is a cancellation, not an error: wipe quietly.
+			-- A dismissed prompt is a cancellation or error: wipe quietly.
 			vim.schedule(function()
 				if vim.api.nvim_buf_is_valid(bufnr) then
 					vim.api.nvim_buf_delete(bufnr, { force = true })
 				end
 			end)
+
+			if err then
+				require("memo.message").defer_error("%s", err)
+			end
+
 			return
 		end
 
