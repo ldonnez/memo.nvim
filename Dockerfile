@@ -6,7 +6,7 @@ RUN apt-get update && apt-get install -y \
     && apt-get clean
 
 # Install neovim
-RUN  git clone --depth 1 --branch stable https://github.com/neovim/neovim /tmp/neovim && \
+RUN  git clone --depth 1 --branch v0.13.0 https://github.com/neovim/neovim /tmp/neovim && \
     cd /tmp/neovim && \
     make CMAKE_BUILD_TYPE=RelWithDebInfo && \
     cd build && \

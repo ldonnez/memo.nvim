@@ -1,4 +1,8 @@
-local helpers = require("tests.helpers")
+local helpers = require("test.helpers")
+local t = require("test.testutil")
+local describe, it, before_each, after_each = t.describe, t.it, t.before_each, t.after_each
+local eq = t.eq
+local ok = t.ok
 
 describe("gpg_cache", function()
 	local GpgCache = require("memo.gpg_cache")
@@ -63,8 +67,8 @@ describe("gpg_cache", function()
 			local first = cache:packets(note, compute)
 			local second = cache:packets(note, compute)
 
-			MiniTest.expect.equality(first.call, 1)
-			MiniTest.expect.equality(rawequal(first, second), true)
+			eq(1, first.call)
+			ok(rawequal(first, second))
 		end)
 
 		it("recomputes once the file is rewritten", function()
@@ -83,8 +87,8 @@ describe("gpg_cache", function()
 			helpers.write_file(note, "a deliberately longer body")
 			cache:packets(note, compute)
 
-			MiniTest.expect.equality(after_first, 1)
-			MiniTest.expect.equality(count(), 2)
+			eq(1, after_first)
+			eq(2, count())
 		end)
 
 		it("never caches a file that is not there", function()
@@ -97,7 +101,7 @@ describe("gpg_cache", function()
 			cache:packets(path("missing.md.asc"), compute)
 			cache:packets(path("missing.md.asc"), compute)
 
-			MiniTest.expect.equality(count(), 2)
+			eq(2, count())
 		end)
 
 		it("does not keep a result that compute declines to cache", function()
@@ -114,8 +118,8 @@ describe("gpg_cache", function()
 			local first = cache:packets(note, compute)
 			cache:packets(note, compute)
 
-			MiniTest.expect.equality(first.key_ids, {})
-			MiniTest.expect.equality(count(), 2)
+			eq({}, first.key_ids)
+			eq(2, count())
 		end)
 	end)
 
@@ -140,24 +144,24 @@ describe("gpg_cache", function()
 
 			cache:key_unlocked(nil, probe)
 			cache:key_unlocked(nil, probe)
-			MiniTest.expect.equality(probes(), 1)
+			eq(1, probes())
 
 			clock = clock + TTL_MS - 1
 			cache:key_unlocked(nil, probe)
-			MiniTest.expect.equality(probes(), 1)
+			eq(1, probes())
 
 			clock = clock + 2
 			cache:key_unlocked(nil, probe)
-			MiniTest.expect.equality(probes(), 2)
+			eq(2, probes())
 		end)
 
 		it("never trusts a no", function()
 			local cache = frozen()
 			local probe, probes = probe_counting(false)
 
-			MiniTest.expect.equality(cache:key_unlocked("K", probe), false)
-			MiniTest.expect.equality(cache:key_unlocked("K", probe), false)
-			MiniTest.expect.equality(probes(), 2)
+			ok(not cache:key_unlocked("K", probe))
+			ok(not cache:key_unlocked("K", probe))
+			eq(2, probes())
 		end)
 
 		it("expires exactly when the TTL is reached", function()
@@ -168,7 +172,7 @@ describe("gpg_cache", function()
 			clock = clock + TTL_MS
 			cache:key_unlocked(nil, probe)
 
-			MiniTest.expect.equality(probes(), 2)
+			eq(2, probes())
 		end)
 
 		it("treats an empty key id as the default key", function()
@@ -177,8 +181,8 @@ describe("gpg_cache", function()
 
 			cache:mark_key_unlocked("")
 
-			MiniTest.expect.equality(cache:key_unlocked(nil, probe), true)
-			MiniTest.expect.equality(probes(), 0)
+			ok(cache:key_unlocked(nil, probe))
+			eq(0, probes())
 		end)
 
 		it("keeps each key apart", function()
@@ -193,8 +197,8 @@ describe("gpg_cache", function()
 			cache:key_unlocked("B", probe)
 			cache:key_unlocked("A", probe)
 
-			MiniTest.expect.equality(seen.A, 1)
-			MiniTest.expect.equality(seen.B, 1)
+			eq(1, seen.A)
+			eq(1, seen.B)
 		end)
 
 		it("trusts a key marked unlocked without probing", function()
@@ -203,8 +207,8 @@ describe("gpg_cache", function()
 
 			cache:mark_key_unlocked("K")
 
-			MiniTest.expect.equality(cache:key_unlocked("K", probe), true)
-			MiniTest.expect.equality(probes(), 0)
+			ok(cache:key_unlocked("K", probe))
+			eq(0, probes())
 		end)
 
 		it("probes again once a key is forgotten", function()
@@ -213,12 +217,12 @@ describe("gpg_cache", function()
 
 			cache:key_unlocked("K", probe)
 			cache:key_unlocked("K", probe)
-			MiniTest.expect.equality(probes(), 1)
+			eq(1, probes())
 
 			cache:forget_key_unlocked("K")
 			cache:key_unlocked("K", probe)
 
-			MiniTest.expect.equality(probes(), 2)
+			eq(2, probes())
 		end)
 
 		it("forgets the given keys and the default one", function()
@@ -228,7 +232,7 @@ describe("gpg_cache", function()
 			cache:key_unlocked(nil, probe)
 			cache:key_unlocked("A", probe)
 			cache:key_unlocked("B", probe)
-			MiniTest.expect.equality(probes(), 3)
+			eq(3, probes())
 
 			cache:forget_unlocked_keys({ "A", "B" })
 
@@ -236,7 +240,7 @@ describe("gpg_cache", function()
 			cache:key_unlocked("A", probe)
 			cache:key_unlocked("B", probe)
 
-			MiniTest.expect.equality(probes(), 6)
+			eq(6, probes())
 		end)
 	end)
 end)

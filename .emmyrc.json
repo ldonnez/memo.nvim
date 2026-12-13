@@ -5,15 +5,7 @@
     "requirePattern": ["lua/?.lua", "lua/?/init.lua"]
   },
   "diagnostics": {
-    "globals": [
-      "MiniTest",
-      "it",
-      "describe",
-      "after_each",
-      "before_each",
-      "setup",
-      "teardown"
-    ],
+    "globals": [],
     "disable": ["unnecessary-if", "incomplete-signature-doc"],
     "enables": [
       "iter-variable-reassign",
@@ -30,7 +22,7 @@
     "insertSpace": true
   },
   "workspace": {
-    "library": ["$VIMRUNTIME"],
-    "ignoreDir": [".luarocks", "deps", "scripts"]
+    "library": ["$VIMRUNTIME", ".deps/neovim/v0.13.0", ".deps/fzf-lua"],
+    "ignoreDir": [".deps", ".luarocks", "scripts"]
   }
 }
