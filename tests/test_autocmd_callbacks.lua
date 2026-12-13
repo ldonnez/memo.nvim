@@ -57,6 +57,27 @@ describe("autocmd", function()
 		MiniTest.expect.equality(child.bo.undofile, false)
 	end)
 
+	it("cancels decryption when the note buffer is wiped", function()
+		local encrypted = vim.env.NOTES_DIR .. "/cancel-on-wipe.md.gpg"
+		helpers.encrypt_file(encrypted, "Secret plaintext")
+
+		child.lua([[
+			local task = {}
+			function task:close()
+				vim.g.decrypt_task_closed = true
+			end
+
+			require("memo.crypto").decrypt_to_buffer = function()
+				return task
+			end
+		]])
+
+		child.cmd("edit " .. vim.fn.fnameescape(encrypted))
+		child.cmd("bdelete!")
+
+		MiniTest.expect.equality(child.g.decrypt_task_closed, true)
+	end)
+
 	it("triggers decryption when opening a .gpg file", function()
 		local plain = vim.env.NOTES_DIR .. "/secret.md"
 		local encrypted = plain .. ".gpg"
