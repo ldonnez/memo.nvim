@@ -189,6 +189,15 @@ function M.on_write(args)
 
 	local note_path = utils.resolve_note_file(file)
 
+	if file ~= note_path then
+		local existing_bufnr = vim.fn.bufnr(note_path)
+
+		if existing_bufnr >= 0 and existing_bufnr ~= bufnr then
+			message.defer_error("Cannot save note: already open in another buffer: %s", note_path)
+			return
+		end
+	end
+
 	vim.api.nvim_exec_autocmds("BufWritePre", { buffer = bufnr, modeline = false })
 
 	local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
