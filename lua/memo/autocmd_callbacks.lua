@@ -196,8 +196,12 @@ function M.on_write(args)
 			message.defer_error("Cannot save note: already open in another buffer: %s", note_path)
 			return
 		end
-	end
 
+		if utils.file_exists(note_path) then
+			message.defer_error("Cannot save note: encrypted destination already exists: %s", note_path)
+			return
+		end
+	end
 	vim.api.nvim_exec_autocmds("BufWritePre", { buffer = bufnr, modeline = false })
 
 	local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
