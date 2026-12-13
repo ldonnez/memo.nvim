@@ -295,23 +295,34 @@ describe("crypto", function()
 			MiniTest.expect.equality(lines[2000], content[2000])
 		end)
 
-		it("decrypt_to_buffer: safely ignores the result when the buffer was closed mid-decrypt", function()
+		it("decrypt_to_buffer: ignores queued output when the buffer is deleted", function()
 			child.cmd("messages clear")
 
 			child.lua([[
 			local gpg = require("memo.gpg")
 
 			local bufnr = vim.api.nvim_create_buf(true, false)
+			local original_set_lines = vim.api.nvim_buf_set_lines
+			local writes = 0
 
-			-- Simulate the buffer being closed while the async decrypt is in
-			-- flight. The `settled` sentinel is scheduled after on_exit's inner
-			-- callback, so once it is set the guard has had its chance to run.
-			gpg.decrypt = function(_, _, _, on_exit)
+			vim.api.nvim_buf_set_lines = function(target, ...)
+				if target == bufnr then
+					writes = writes + 1
+				end
+
+				return original_set_lines(target, ...)
+			end
+
+			-- Queue a flush, then delete the buffer before scheduled work runs.
+			gpg.decrypt = function(_, _, opts, on_exit)
 				vim.g.exit_cb_called = false
 				vim.g.settled = false
+				opts.stdout(nil, "Secret plaintext\n")
 				vim.api.nvim_buf_delete(bufnr, { force = true })
 				on_exit({ code = 0 })
 				vim.schedule(function()
+					vim.g.buffer_writes = writes
+					vim.api.nvim_buf_set_lines = original_set_lines
 					vim.g.settled = true
 				end)
 				return true
@@ -327,6 +338,7 @@ describe("crypto", function()
 			end)
 
 			MiniTest.expect.equality(child.g.exit_cb_called, false)
+			MiniTest.expect.equality(child.g.buffer_writes, 0)
 			MiniTest.expect.equality(child.cmd_capture("messages"), "")
 		end)
 

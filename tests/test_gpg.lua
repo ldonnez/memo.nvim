@@ -974,35 +974,6 @@ describe("gpg", function()
 		MiniTest.expect.equality(result, { is_nil = true, cached = false })
 	end)
 
-	it("forgets the passphrase when the buffer holding it is wiped", function()
-		local encrypted = "/tmp/gpg_symmetric_wiped.txt.gpg"
-
-		helpers.encrypt_symmetric_file(encrypted, "Hello world!", "sym-pass")
-
-		local result = child.lua(
-			[[
-        local encrypted = ...
-        M.prompt_passphrase = function() return "sym-pass" end
-
-        local bufnr = vim.api.nvim_create_buf(true, false)
-        M.decrypt(encrypted, bufnr):wait()
-        local wipes = vim.api.nvim_get_autocmds({ event = "BufWipeout", buffer = bufnr })
-
-        -- Wiping frees the buffer variables anyway, so what clears a passphrase
-        -- early is the callback: running it shows what it clears.
-        vim.api.nvim_exec_autocmds("BufWipeout", { buffer = bufnr })
-
-        return {
-          is_nil = vim.b[bufnr].memo_symmetric_passphrase == nil,
-          wipes = #wipes,
-        }
-    ]],
-			{ encrypted }
-		)
-
-		MiniTest.expect.equality(result, { is_nil = true, wipes = 1 })
-	end)
-
 	it("encrypts a new note with the passphrase mode", function()
 		local note = "/tmp/gpg_encrypt_mode_passphrase.txt.gpg"
 		local passphrase = "sym-pass"

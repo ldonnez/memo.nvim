@@ -135,22 +135,18 @@ function M.on_read(args)
 	local task = crypto.decrypt_to_buffer(note_path, bufnr, function(result, err)
 		if not result then
 			-- A dismissed prompt is a cancellation or error: wipe quietly.
-			vim.schedule(function()
-				if vim.api.nvim_buf_is_valid(bufnr) then
-					vim.api.nvim_buf_delete(bufnr, { force = true })
-				end
-			end)
+			if vim.api.nvim_buf_is_valid(bufnr) then
+				vim.api.nvim_buf_delete(bufnr, { force = true })
+			end
 
 			if err then
-				require("memo.message").defer_error("%s", err)
+				require("memo.message").error("%s", err)
 			end
 
 			return
 		end
 
-		vim.schedule(function()
-			prepare_buffer_for_edit(bufnr)
-		end)
+		prepare_buffer_for_edit(bufnr)
 	end)
 
 	vim.api.nvim_create_autocmd("BufDelete", {

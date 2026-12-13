@@ -226,17 +226,6 @@ function M.ensure_directories(dir)
 	return false
 end
 
----@param cmd string
----@return boolean
-function M.check_exec(cmd)
-	if vim.fn.executable(cmd) == 0 then
-		local message = require("memo.message")
-		message.error("'%s' binary not found", cmd)
-		return false
-	end
-	return true
-end
-
 ---Lazily load a plugin, falling back to packadd.
 ---Returns nil when the module cannot be required, so callers can bail out
 ---instead of using an error string as if it were the module.
