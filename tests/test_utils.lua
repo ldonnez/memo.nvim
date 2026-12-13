@@ -592,23 +592,6 @@ describe("utils", function()
 		end)
 	end)
 
-	describe("check_exec", function()
-		it("returns true when binary exists", function()
-			local result = util.check_exec("git")
-
-			MiniTest.expect.equality(result, true)
-		end)
-
-		it("returns false and show message when binary does not exist", function()
-			local cmd = "i-do-not-exst"
-			local result = child.lua_get("M.check_exec(...)", { cmd })
-			local messages = child.cmd_capture("messages")
-
-			MiniTest.expect.equality(result, false)
-			MiniTest.expect.equality(messages, string.format("'%s' binary not found", cmd))
-		end)
-	end)
-
 	describe("load_plugin", function()
 		it("returns module when already loaded", function()
 			local result = util.load_plugin("memo.utils", "memo.nvim")

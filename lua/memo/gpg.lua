@@ -247,15 +247,6 @@ local function get_symmetric_passphrase(path, bufnr, confirm)
 
 	if bufnr then
 		vim.b[bufnr].memo_symmetric_passphrase = pass
-
-		-- Dropped together with the buffer.
-		vim.api.nvim_create_autocmd("BufWipeout", {
-			buffer = bufnr,
-			once = true,
-			callback = function()
-				pcall(vim.api.nvim_buf_del_var, bufnr, "memo_symmetric_passphrase")
-			end,
-		})
 	end
 
 	return pass

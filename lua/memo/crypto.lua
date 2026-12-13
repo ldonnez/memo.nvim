@@ -96,7 +96,7 @@ end
 ---@param first_write boolean
 ---@return boolean first_write
 local function append_to_buffer(bufnr, text, first_write)
-	if not vim.api.nvim_buf_is_valid(bufnr) or (text == "" and not first_write) then
+	if not vim.api.nvim_buf_is_loaded(bufnr) or (text == "" and not first_write) then
 		return first_write
 	end
 
@@ -143,7 +143,7 @@ function M.decrypt_to_buffer(path, bufnr, on_exit)
 
 	local function finish(result, err)
 		vim.schedule(function()
-			if not vim.api.nvim_buf_is_valid(bufnr) then
+			if not vim.api.nvim_buf_is_loaded(bufnr) then
 				return
 			end
 
