@@ -1,3 +1,5 @@
+local t = require("test.testutil")
+
 local M = {}
 
 function M.write_file(path, content)
@@ -18,11 +20,11 @@ end
 ---@param output string
 ---@return string
 function M.write_fake_binary(dir, name, output)
-	vim.fn.mkdir(dir, "p")
+	t.mkdir(dir)
 
 	local path = vim.fs.joinpath(dir, name)
 	M.write_file(path, "#!/bin/sh\necho " .. output .. "\n")
-	vim.fn.system({ "chmod", "+x", path })
+	vim.uv.fs_chmod(path, 493)
 
 	return path
 end
@@ -228,8 +230,17 @@ function M.kill_gpg_agent()
 	return vim.system(cmd):wait()
 end
 
---- Directory the test env is rooted at. Unique per run,
-local TEST_HOME = "/tmp/memo-test-" .. vim.fs.slug(vim.fn.getpid() .. "-" .. vim.uv.hrtime())
+--- Directory the test env is rooted at.
+local TEST_HOME = t.tmpname(false)
+
+-- The runner executes every suite in one process, so restore the environment
+-- after the isolated GPG home is removed.
+local ORIGINAL_ENV = {
+	HOME = vim.env.HOME,
+	GNUPGHOME = vim.env.GNUPGHOME,
+	NOTES_DIR = vim.env.NOTES_DIR,
+	SCRATCH_DIR = vim.env.SCRATCH_DIR,
+}
 
 --- @return string
 local function test_home()
@@ -249,16 +260,20 @@ function M.setup_test_env()
 	vim.env.NOTES_DIR = notes_dir
 	vim.env.SCRATCH_DIR = scratch_dir
 
-	vim.uv.fs_mkdir(home, 448)
-	vim.fn.mkdir(notes_dir, "p")
-	vim.fn.mkdir(scratch_dir, "p")
-	vim.fn.mkdir(home .. "/.gnupg", "p")
-	vim.fn.system({ "chmod", "700", home .. "/.gnupg" })
+	t.mkdir(home)
+	t.mkdir(notes_dir)
+	t.mkdir(scratch_dir)
+	local gpg_home = home .. "/.gnupg"
+	t.mkdir(gpg_home)
+	assert(vim.uv.fs_chmod(gpg_home, 448)) -- 0700
 end
 
 function M.cleanup_test_env()
 	M.kill_gpg_agent()
 	vim.fn.delete(test_home(), "rf")
+	for name, value in pairs(ORIGINAL_ENV) do
+		vim.env[name] = value
+	end
 end
 
 --- @param notes_dir string
@@ -267,60 +282,46 @@ function M.register_autocmds(notes_dir)
 	require("plugin.memo")
 end
 
-function M.new_child_neovim()
-	local child = MiniTest.new_child_neovim()
+--- Starts a fresh test session with this repository on 'runtimepath'.
+--- @param n { clear: fun(opts: test.session.Opts): test.Session }
+--- @param args? string[] Extra Nvim arguments.
+function M.restart(n, args)
+	local cmd = { "--cmd", "let &rtp.=','.getcwd()" }
 
-	--- @param condition fun()
-	--- @param timeout? integer
-	--- @param interval? integer
-	child.wait_until = function(condition, timeout, interval)
-		local max = timeout or 5000
-		local inc = interval or 100
-		for _ = 0, max, inc do
-			if condition() then
-				return
-			else
-				--- @diagnostic disable-next-line: undefined-field
-				vim.uv.sleep(inc)
-			end
-		end
-
-		error(
-			string.format(
-				"Timed out waiting for condition after %d ms\n\n%s\n\n",
-				max,
-				tostring(child.cmd_capture("messages"))
-			)
-		)
+	if args then
+		vim.list_extend(cmd, args)
 	end
 
-	child.sleep = function(ms)
-		--- @diagnostic disable-next-line: undefined-field
-		vim.uv.sleep(math.max(ms, 1))
-	end
+	-- The native harness starts with plugins disabled; source the entrypoint
+	-- like a normal startup would.
+	vim.list_extend(cmd, { "--cmd", "runtime plugin/memo.lua" })
 
-	return child
+	n.clear({ args = cmd })
 end
 
---- Track autocmd events in a child neovim instance
---- @param child table The child neovim instance
+--- Track autocmd events in the test session.
+--- @param n { exec_lua: fun(code: string|function, ...: any): any }
 --- @param events string[] The events to track (e.g., {"BufReadPre", "BufReadPost"})
 --- @param pattern? string The autocmd pattern (default: "*")
-function M.track_autocmds(child, events, pattern)
-	pattern = pattern or "*"
-
-	child.cmd("lua _G.autocmd_fired = {}")
-	for _, event in ipairs(events) do
-		child.cmd(string.format([[autocmd %s %s lua _G.autocmd_fired["%s"] = true]], event, pattern, event))
-	end
+function M.track_autocmds(n, events, pattern)
+	n.exec_lua(function(evts, pat)
+		rawset(_G, "autocmd_events", {})
+		vim.api.nvim_create_autocmd(evts, {
+			pattern = pat or "*",
+			callback = function(args)
+				table.insert(_G.autocmd_events, args.event)
+			end,
+		})
+	end, events, pattern)
 end
 
---- Check if a tracked autocmd event fired
---- @param child table The child neovim instance
---- @param event string The event to check
---- @return boolean
-function M.autocmd_fired(child, event)
-	return child.lua_get("_G.autocmd_fired[...] or false", { event })
+--- Recorded autocmd events, in firing order.
+--- @param n { exec_lua: fun(code: string|function, ...: any): any }
+--- @return string[]
+function M.autocmd_events(n)
+	return n.exec_lua(function()
+		return _G.autocmd_events
+	end)
 end
 
 return M

@@ -1,10 +1,28 @@
-local helpers = require("tests.helpers")
-
---- @diagnostic disable: access-invisible
+local helpers = require("test.helpers")
+local t = require("test.testutil")
+local describe, it, before_each, after_each = t.describe, t.it, t.before_each, t.after_each
+local eq = t.eq
+local ok = t.ok
 
 describe("note_backup", function()
 	local NoteBackup = require("memo.note_backup")
 	local dir = ""
+
+	local function invoke(backup, method)
+		return (rawget(backup, method) or rawget(getmetatable(backup), method))(backup)
+	end
+
+	local function save(backup)
+		return invoke(backup, "save")
+	end
+
+	local function restore(backup)
+		return invoke(backup, "restore")
+	end
+
+	local function discard(backup)
+		return invoke(backup, "discard")
+	end
 
 	before_each(function()
 		dir = vim.fn.tempname()
@@ -31,13 +49,13 @@ describe("note_backup", function()
 			helpers.write_file(note, "original body\n")
 
 			local backup = NoteBackup.new(note)
-			local saved = backup:save()
-			local kept = backup.backup_path --[[@as string]]
+			local saved = save(backup)
+			local kept = rawget(backup, "backup_path") --[[@as string]]
 
-			MiniTest.expect.equality(saved, true)
-			MiniTest.expect.equality(vim.fn.filereadable(kept), 1)
-			MiniTest.expect.equality(read(kept), read(note))
-			MiniTest.expect.equality(vim.fn.fnamemodify(kept, ":h"), dir)
+			ok(saved)
+			eq(1, vim.fn.filereadable(kept))
+			eq(read(note), read(kept))
+			eq(dir, vim.fn.fnamemodify(kept, ":h"))
 		end)
 
 		it("keeps the note extension on the copy", function()
@@ -45,10 +63,10 @@ describe("note_backup", function()
 			helpers.write_file(note, "original body\n")
 
 			local backup = NoteBackup.new(note)
-			backup:save()
-			local kept = backup.backup_path --[[@as string]]
+			save(backup)
+			local kept = rawget(backup, "backup_path") --[[@as string]]
 
-			MiniTest.expect.equality(kept:sub(-4), ".asc")
+			eq(".asc", kept:sub(-4))
 		end)
 
 		it("keeps the other note extension on the copy", function()
@@ -56,10 +74,10 @@ describe("note_backup", function()
 			helpers.write_file(note, "original body\n")
 
 			local backup = NoteBackup.new(note)
-			backup:save()
-			local kept = backup.backup_path --[[@as string]]
+			save(backup)
+			local kept = rawget(backup, "backup_path") --[[@as string]]
 
-			MiniTest.expect.equality(kept:sub(-4), ".gpg")
+			eq(".gpg", kept:sub(-4))
 		end)
 
 		it("backs up an empty note", function()
@@ -67,17 +85,17 @@ describe("note_backup", function()
 			helpers.write_file(note, "")
 
 			local backup = NoteBackup.new(note)
-			backup:save()
-			local kept = backup.backup_path --[[@as string]]
+			save(backup)
+			local kept = rawget(backup, "backup_path") --[[@as string]]
 
-			MiniTest.expect.equality(vim.fn.filereadable(kept), 1)
+			eq(1, vim.fn.filereadable(kept))
 		end)
 
 		it("has nothing to keep for a missing note", function()
 			local backup = NoteBackup.new(path("missing.md.asc"))
 
-			MiniTest.expect.equality(backup:save(), true)
-			MiniTest.expect.equality(backup.backup_path, nil)
+			ok(save(backup))
+			eq(nil, rawget(backup, "backup_path"))
 		end)
 
 		it("gives each backup its own path", function()
@@ -86,10 +104,10 @@ describe("note_backup", function()
 
 			local first = NoteBackup.new(note)
 			local second = NoteBackup.new(note)
-			first:save()
-			second:save()
+			save(first)
+			save(second)
 
-			MiniTest.expect.equality(first.backup_path ~= second.backup_path, true)
+			ok(rawget(first, "backup_path") ~= rawget(second, "backup_path"))
 		end)
 
 		it("does not overwrite or remove an existing backup path", function()
@@ -104,16 +122,16 @@ describe("note_backup", function()
 			end
 
 			local backup = NoteBackup.new(note)
-			local ok, saved = pcall(function()
-				return backup:save()
+			local success, saved = pcall(function()
+				return save(backup)
 			end)
 
 			vim.uv.hrtime = hrtime
 
-			MiniTest.expect.equality(ok, true)
-			MiniTest.expect.equality(saved, false)
-			MiniTest.expect.equality(read(target), { "keep me" })
-			MiniTest.expect.equality(backup.backup_path, nil)
+			ok(success)
+			ok(not saved)
+			eq({ "keep me" }, read(target))
+			eq(nil, rawget(backup, "backup_path"))
 		end)
 	end)
 
@@ -123,14 +141,14 @@ describe("note_backup", function()
 			helpers.write_file(note, "original body\n")
 
 			local backup = NoteBackup.new(note)
-			backup:save()
+			save(backup)
 
 			helpers.write_file(note, "replacement body\n")
-			local restored = backup:restore()
+			local restored = restore(backup)
 
-			MiniTest.expect.equality(restored, true)
-			MiniTest.expect.equality(read(note), { "original body" })
-			MiniTest.expect.equality(backup.backup_path, nil)
+			ok(restored)
+			eq({ "original body" }, read(note))
+			eq(nil, rawget(backup, "backup_path"))
 		end)
 
 		it("puts the original back when the replacement removed the note", function()
@@ -138,12 +156,12 @@ describe("note_backup", function()
 			helpers.write_file(note, "original body\n")
 
 			local backup = NoteBackup.new(note)
-			backup:save()
+			save(backup)
 			vim.fn.delete(note)
 
-			MiniTest.expect.equality(backup:restore(), true)
-			MiniTest.expect.equality(vim.fn.filereadable(note), 1)
-			MiniTest.expect.equality(read(note), { "original body" })
+			ok(restore(backup))
+			eq(1, vim.fn.filereadable(note))
+			eq({ "original body" }, read(note))
 		end)
 
 		it("does nothing without a saved note", function()
@@ -152,8 +170,8 @@ describe("note_backup", function()
 
 			local backup = NoteBackup.new(note)
 
-			MiniTest.expect.equality(backup:restore(), false)
-			MiniTest.expect.equality(read(note), { "current body" })
+			ok(not restore(backup))
+			eq({ "current body" }, read(note))
 		end)
 
 		it("can be safely called multiple times (idempotent)", function()
@@ -161,15 +179,15 @@ describe("note_backup", function()
 			helpers.write_file(note, "original body\n")
 
 			local backup = NoteBackup.new(note)
-			backup:save()
+			save(backup)
 			helpers.write_file(note, "replacement body\n")
 
 			-- First restore succeeds
-			MiniTest.expect.equality(backup:restore(), true)
+			ok(restore(backup))
 
 			-- Second restore returns false safely without crashing or throwing
-			MiniTest.expect.equality(backup:restore(), false)
-			MiniTest.expect.equality(read(note), { "original body" })
+			ok(not restore(backup))
+			eq({ "original body" }, read(note))
 		end)
 	end)
 
@@ -179,24 +197,23 @@ describe("note_backup", function()
 			helpers.write_file(note, "original body\n")
 
 			local backup = NoteBackup.new(note)
-			backup:save()
-			local kept = backup.backup_path --[[@as string]]
+			save(backup)
+			local kept = rawget(backup, "backup_path") --[[@as string]]
 
 			helpers.write_file(note, "replacement body\n")
-			backup:discard()
+			discard(backup)
 
-			MiniTest.expect.equality(vim.fn.filereadable(kept), 0)
-			MiniTest.expect.equality(read(note), { "replacement body" })
-			--- @diagnostic disable-next-line: preferred-local-alias
-			MiniTest.expect.equality(backup.backup_path, nil)
+			eq(0, vim.fn.filereadable(kept))
+			eq({ "replacement body" }, read(note))
+			eq(nil, rawget(backup, "backup_path"))
 		end)
 
 		it("does nothing without a saved note", function()
 			local backup = NoteBackup.new(path("note.md.asc"))
 
-			backup:discard()
+			discard(backup)
 
-			MiniTest.expect.equality(backup.backup_path, nil)
+			eq(nil, rawget(backup, "backup_path"))
 		end)
 
 		it("can be safely called multiple times (idempotent)", function()
@@ -204,13 +221,13 @@ describe("note_backup", function()
 			helpers.write_file(note, "original body\n")
 
 			local backup = NoteBackup.new(note)
-			backup:save()
+			save(backup)
 
 			-- First discard succeeds
-			MiniTest.expect.equality(backup:discard(), true)
+			ok(discard(backup))
 
 			-- Second discard returns true safely (since backup_path is already nil)
-			MiniTest.expect.equality(backup:discard(), true)
+			ok(discard(backup))
 		end)
 	end)
 
@@ -224,18 +241,18 @@ describe("note_backup", function()
 			local present ---@type boolean
 
 			local success, err = backup:protect(function()
-				kept = backup.backup_path --[[@as string]]
+				kept = rawget(backup, "backup_path") --[[@as string]]
 				present = vim.fn.filereadable(note) == 1
 				helpers.write_file(note, "replacement body\n")
 				return true
 			end)
 
-			MiniTest.expect.equality(success, true)
-			MiniTest.expect.equality(err, nil)
-			MiniTest.expect.equality(present, true)
-			MiniTest.expect.equality(vim.fn.filereadable(kept), 0)
-			MiniTest.expect.equality(read(note), { "replacement body" })
-			MiniTest.expect.equality(backup.backup_path, nil)
+			ok(success)
+			eq(nil, err)
+			ok(present)
+			eq(0, vim.fn.filereadable(kept))
+			eq({ "replacement body" }, read(note))
+			eq(nil, rawget(backup, "backup_path"))
 		end)
 
 		it("puts the original back when the action fails", function()
@@ -248,10 +265,10 @@ describe("note_backup", function()
 				return false, "encryption failed"
 			end)
 
-			MiniTest.expect.equality(success, false)
-			MiniTest.expect.equality(err, "encryption failed")
-			MiniTest.expect.equality(read(note), { "original body" })
-			MiniTest.expect.equality(backup.backup_path, nil)
+			ok(not success)
+			eq("encryption failed", err)
+			eq({ "original body" }, read(note))
+			eq(nil, rawget(backup, "backup_path"))
 		end)
 
 		it("puts the original back when the action raises", function()
@@ -259,15 +276,15 @@ describe("note_backup", function()
 			helpers.write_file(note, "original body\n")
 
 			local backup = NoteBackup.new(note)
-			local ok, err = pcall(function()
+			local success, err = pcall(function()
 				backup:protect(function()
 					error("boom")
 				end)
 			end)
 
-			MiniTest.expect.equality(ok, false)
-			MiniTest.expect.equality(tostring(err):find("boom") ~= nil, true)
-			MiniTest.expect.equality(read(note), { "original body" })
+			ok(not success)
+			ok(tostring(err):find("boom") ~= nil)
+			eq({ "original body" }, read(note))
 		end)
 
 		it("reports a failed recovery in place of the operation's error", function()
@@ -275,19 +292,16 @@ describe("note_backup", function()
 			helpers.write_file(note, "original body\n")
 
 			local backup = NoteBackup.new(note)
-			backup.restore = function()
+			rawset(backup, "restore", function()
 				return false
-			end
+			end)
 
 			local success, err = backup:protect(function()
 				return false, "encryption failed"
 			end)
 
-			MiniTest.expect.equality(success, false)
-			MiniTest.expect.equality(
-				err,
-				"the replacement failed (encryption failed) and the original could not be restored"
-			)
+			ok(not success)
+			eq("the replacement failed (encryption failed) and the original could not be restored", err)
 		end)
 
 		it("keeps the original exception when the recovery fails", function()
@@ -295,34 +309,34 @@ describe("note_backup", function()
 			helpers.write_file(note, "original body\n")
 
 			local backup = NoteBackup.new(note)
-			backup.restore = function()
+			rawset(backup, "restore", function()
 				return false
-			end
+			end)
 
-			local ok, err = pcall(function()
+			local success, err = pcall(function()
 				backup:protect(function()
 					error("boom")
 				end)
 			end)
 
-			MiniTest.expect.equality(ok, false)
-			MiniTest.expect.equality(tostring(err):find("boom") ~= nil, true)
-			MiniTest.expect.equality(tostring(err):find("could not be restored") ~= nil, true)
+			ok(not success)
+			ok(tostring(err):find("boom") ~= nil)
+			ok(tostring(err):find("could not be restored") ~= nil)
 		end)
 
 		it("removes a partial new file when the action raises", function()
 			local note = path("new.md.asc")
 			local backup = NoteBackup.new(note)
 
-			local ok = pcall(function()
+			local success = pcall(function()
 				backup:protect(function()
 					helpers.write_file(note, "partial body\\n")
 					error("boom")
 				end)
 			end)
 
-			MiniTest.expect.equality(ok, false)
-			MiniTest.expect.equality(vim.fn.filereadable(note), 0)
+			ok(not success)
+			eq(0, vim.fn.filereadable(note))
 		end)
 
 		it("runs the action when there is nothing to keep", function()
@@ -335,8 +349,8 @@ describe("note_backup", function()
 				return true
 			end)
 
-			MiniTest.expect.equality(success, true)
-			MiniTest.expect.equality(read(note), { "fresh body" })
+			ok(success)
+			eq({ "fresh body" }, read(note))
 		end)
 	end)
 end)

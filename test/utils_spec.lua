@@ -1,104 +1,98 @@
-local helpers = require("tests.helpers")
-local child = helpers.new_child_neovim()
+local helpers = require("test.helpers")
+local t = require("test.testutil")
+local n = require("test.functional.testnvim")()
+local describe, it, before_each, after_each = t.describe, t.it, t.before_each, t.after_each
+local eq = t.eq
+local ok = t.ok
 
 describe("utils", function()
 	local util = require("memo.utils")
 
-	before_each(function()
-		child.restart({ "-u", "scripts/minimal_init.lua" })
-		-- Load tested plugin
-		child.lua([[M = require('memo.utils')]])
-	end)
-
-	after_each(function()
-		child.stop()
-	end)
-
 	describe("get_extension", function()
 		it("returns asc", function()
-			MiniTest.expect.equality(util.get_extension("test.md.asc"), "asc")
+			eq("asc", util.get_extension("test.md.asc"))
 		end)
 
 		it("returns gpg", function()
-			MiniTest.expect.equality(util.get_extension("test.md.gpg"), "gpg")
+			eq("gpg", util.get_extension("test.md.gpg"))
 		end)
 
 		it("returns nil for another extension", function()
-			MiniTest.expect.equality(util.get_extension("test.md"), nil)
+			eq(nil, util.get_extension("test.md"))
 		end)
 
 		it("returns nil for no extension", function()
-			MiniTest.expect.equality(util.get_extension("test"), nil)
+			eq(nil, util.get_extension("test"))
 		end)
 	end)
 
 	describe("strip_extension", function()
 		it("strips .asc", function()
-			MiniTest.expect.equality(util.strip_extension("test.md.asc"), "test.md")
+			eq("test.md", util.strip_extension("test.md.asc"))
 		end)
 
 		it("strips .gpg", function()
-			MiniTest.expect.equality(util.strip_extension("test.md.gpg"), "test.md")
+			eq("test.md", util.strip_extension("test.md.gpg"))
 		end)
 
 		it("keeps another extension", function()
-			MiniTest.expect.equality(util.strip_extension("test.md"), "test.md")
+			eq("test.md", util.strip_extension("test.md"))
 		end)
 	end)
 
 	describe("get_filetype", function()
 		it("detects markdown from the name without .asc", function()
-			MiniTest.expect.equality(util.get_filetype("note.md.asc"), "markdown")
+			eq("markdown", util.get_filetype("note.md.asc"))
 		end)
 
 		it("detects markdown from the name without .gpg", function()
-			MiniTest.expect.equality(util.get_filetype("note.md.gpg"), "markdown")
+			eq("markdown", util.get_filetype("note.md.gpg"))
 		end)
 
 		it("detects lua from the name without the note extension", function()
-			MiniTest.expect.equality(util.get_filetype("config.lua.asc"), "lua")
+			eq("lua", util.get_filetype("config.lua.asc"))
 		end)
 
 		it("detects text from the name without the note extension", function()
-			MiniTest.expect.equality(util.get_filetype("note.txt.gpg"), "text")
+			eq("text", util.get_filetype("note.txt.gpg"))
 		end)
 
 		it("returns nil when only the note extension is left", function()
-			MiniTest.expect.equality(util.get_filetype("note.asc"), nil)
+			eq(nil, util.get_filetype("note.asc"))
 		end)
 
 		it("returns nil for a name without an extension", function()
-			MiniTest.expect.equality(util.get_filetype("note"), nil)
+			eq(nil, util.get_filetype("note"))
 		end)
 	end)
 
 	describe("is_in_dir", function()
 		it("returns true when path is inside dir", function()
-			MiniTest.expect.equality(util.is_in_dir("/tmp/memo_test/sub/note.gpg", "/tmp/memo_test"), true)
+			ok(util.is_in_dir("/tmp/memo_test/sub/note.gpg", "/tmp/memo_test"))
 		end)
 
 		it("returns true when dir ends with a slash", function()
-			MiniTest.expect.equality(util.is_in_dir("/tmp/memo_test/note.gpg", "/tmp/memo_test/"), true)
+			ok(util.is_in_dir("/tmp/memo_test/note.gpg", "/tmp/memo_test/"))
 		end)
 
 		it("returns false when path is the dir itself", function()
-			MiniTest.expect.equality(util.is_in_dir("/tmp/memo_test", "/tmp/memo_test"), false)
+			ok(not util.is_in_dir("/tmp/memo_test", "/tmp/memo_test"))
 		end)
 
 		it("returns false when path is outside dir", function()
-			MiniTest.expect.equality(util.is_in_dir("/tmp/memo_test_other/note.gpg", "/tmp/memo_test"), false)
+			ok(not util.is_in_dir("/tmp/memo_test_other/note.gpg", "/tmp/memo_test"))
 		end)
 
 		it("returns false when path escapes dir via ..", function()
-			MiniTest.expect.equality(util.is_in_dir("/tmp/memo_test/../outside/note.gpg", "/tmp/memo_test"), false)
+			ok(not util.is_in_dir("/tmp/memo_test/../outside/note.gpg", "/tmp/memo_test"))
 		end)
 
 		it("returns false for a sibling sharing the dir prefix", function()
-			MiniTest.expect.equality(util.is_in_dir("/tmp/memo_test_evil/note.gpg", "/tmp/memo_test"), false)
+			ok(not util.is_in_dir("/tmp/memo_test_evil/note.gpg", "/tmp/memo_test"))
 		end)
 
 		it("returns true when dir is the filesystem root", function()
-			MiniTest.expect.equality(util.is_in_dir("/tmp/memo_test/note.gpg", "/"), true)
+			ok(util.is_in_dir("/tmp/memo_test/note.gpg", "/"))
 		end)
 	end)
 
@@ -107,20 +101,20 @@ describe("utils", function()
 			local path = vim.fn.tempname()
 			helpers.write_file(path, "content")
 
-			MiniTest.expect.equality(util.file_exists(path), true)
+			ok(util.file_exists(path))
 
 			vim.fn.delete(path)
 		end)
 
 		it("returns false for a missing file", function()
-			MiniTest.expect.equality(util.file_exists(vim.fn.tempname() .. "/nope.md.gpg"), false)
+			ok(not util.file_exists(vim.fn.tempname() .. "/nope.md.gpg"))
 		end)
 
 		it("returns false for a directory", function()
 			local dir = vim.fn.tempname()
 			vim.fn.mkdir(dir, "p")
 
-			MiniTest.expect.equality(util.file_exists(dir), false)
+			ok(not util.file_exists(dir))
 
 			vim.fn.delete(dir, "rf")
 		end)
@@ -131,7 +125,7 @@ describe("utils", function()
 			local path = vim.fn.tempname()
 			helpers.write_file(path, "content")
 
-			MiniTest.expect.equality(util.file_has_content(path), true)
+			ok(util.file_has_content(path))
 
 			vim.fn.delete(path)
 		end)
@@ -140,20 +134,20 @@ describe("utils", function()
 			local path = vim.fn.tempname()
 			helpers.write_file(path, "")
 
-			MiniTest.expect.equality(util.file_has_content(path), false)
+			ok(not util.file_has_content(path))
 
 			vim.fn.delete(path)
 		end)
 
 		it("returns false for a missing file", function()
-			MiniTest.expect.equality(util.file_has_content(vim.fn.tempname()), false)
+			ok(not util.file_has_content(vim.fn.tempname()))
 		end)
 
 		it("returns false for a directory", function()
 			local dir = vim.fn.tempname()
 			vim.fn.mkdir(dir, "p")
 
-			MiniTest.expect.equality(util.file_has_content(dir), false)
+			ok(not util.file_has_content(dir))
 
 			vim.fn.delete(dir, "rf")
 		end)
@@ -164,7 +158,7 @@ describe("utils", function()
 			local path = vim.fn.tempname()
 			helpers.write_file(path, "-----BEGIN PGP MESSAGE-----\n\nciphertext\n")
 
-			MiniTest.expect.equality(util.is_armored_gpg(path), true)
+			ok(util.is_armored_gpg(path))
 
 			vim.fn.delete(path)
 		end)
@@ -173,7 +167,7 @@ describe("utils", function()
 			local path = vim.fn.tempname()
 			helpers.write_file(path, "just a plain note\n")
 
-			MiniTest.expect.equality(util.is_armored_gpg(path), false)
+			ok(not util.is_armored_gpg(path))
 
 			vim.fn.delete(path)
 		end)
@@ -182,20 +176,20 @@ describe("utils", function()
 			local path = vim.fn.tempname()
 			helpers.write_file(path, "")
 
-			MiniTest.expect.equality(util.is_armored_gpg(path), false)
+			ok(not util.is_armored_gpg(path))
 
 			vim.fn.delete(path)
 		end)
 
 		it("returns false for a missing file", function()
-			MiniTest.expect.equality(util.is_armored_gpg(vim.fn.tempname() .. "/nope.md.gpg"), false)
+			ok(not util.is_armored_gpg(vim.fn.tempname() .. "/nope.md.gpg"))
 		end)
 
 		it("returns false for a directory", function()
 			local dir = vim.fn.tempname()
 			vim.fn.mkdir(dir, "p")
 
-			MiniTest.expect.equality(util.is_armored_gpg(dir), false)
+			ok(not util.is_armored_gpg(dir))
 
 			vim.fn.delete(dir, "rf")
 		end)
@@ -217,58 +211,55 @@ describe("utils", function()
 		end)
 
 		it("builds a full path inside the notes dir", function()
-			MiniTest.expect.equality(util.build_note_path("note.md"), notes_dir .. "/note.md.asc")
+			eq(notes_dir .. "/note.md.asc", util.build_note_path("note.md"))
 		end)
 
 		it("keeps a name that already ends with .asc", function()
-			MiniTest.expect.equality(util.build_note_path("note.md.asc"), notes_dir .. "/note.md.asc")
+			eq(notes_dir .. "/note.md.asc", util.build_note_path("note.md.asc"))
 		end)
 
 		it("keeps a name that already ends with .gpg", function()
-			MiniTest.expect.equality(util.build_note_path("note.md.gpg"), notes_dir .. "/note.md.gpg")
+			eq(notes_dir .. "/note.md.gpg", util.build_note_path("note.md.gpg"))
 		end)
 
 		it("builds a full path for a nested name", function()
-			MiniTest.expect.equality(
-				util.build_note_path("journals/2026-01-01.md"),
-				notes_dir .. "/journals/2026-01-01.md.asc"
-			)
+			eq(notes_dir .. "/journals/2026-01-01.md.asc", util.build_note_path("journals/2026-01-01.md"))
 		end)
 
 		it("blocks path traversal with ..", function()
-			MiniTest.expect.equality(util.build_note_path("../escape.md"), "")
+			eq("", util.build_note_path("../escape.md"))
 		end)
 
 		it("blocks absolute paths", function()
-			MiniTest.expect.equality(util.build_note_path("/etc/passwd"), "")
+			eq("", util.build_note_path("/etc/passwd"))
 		end)
 
 		it("blocks path traversal with nested ..", function()
-			MiniTest.expect.equality(util.build_note_path("subdir/../../escape.md"), "")
+			eq("", util.build_note_path("subdir/../../escape.md"))
 		end)
 
 		it("returns empty string for empty name", function()
-			MiniTest.expect.equality(util.build_note_path(""), "")
+			eq("", util.build_note_path(""))
 		end)
 	end)
 
 	describe("resolve_note_file", function()
 		it("returns empty string for empty path", function()
-			MiniTest.expect.equality(util.resolve_note_file(""), "")
+			eq("", util.resolve_note_file(""))
 		end)
 
 		it("returns empty string for directory path (ends with /)", function()
-			MiniTest.expect.equality(util.resolve_note_file("notes/"), "")
-			MiniTest.expect.equality(util.resolve_note_file("/home/user/notes/"), "")
+			eq("", util.resolve_note_file("notes/"))
+			eq("", util.resolve_note_file("/home/user/notes/"))
 		end)
 
 		it("returns path with extension when supported extension provided", function()
-			MiniTest.expect.equality(util.resolve_note_file("note.md.asc"), "note.md.asc")
-			MiniTest.expect.equality(util.resolve_note_file("note.md.gpg"), "note.md.gpg")
+			eq("note.md.asc", util.resolve_note_file("note.md.asc"))
+			eq("note.md.gpg", util.resolve_note_file("note.md.gpg"))
 		end)
 
 		it("appends default extension when no extension provided", function()
-			MiniTest.expect.equality(util.resolve_note_file("note.md"), "note.md.asc")
+			eq("note.md.asc", util.resolve_note_file("note.md"))
 		end)
 	end)
 
@@ -289,9 +280,9 @@ describe("utils", function()
 		it("appends the configured extension exactly once", function()
 			local once = util.resolve_note_file("note.md")
 
-			MiniTest.expect.equality(once, "note.md.pgp")
-			MiniTest.expect.equality(util.resolve_note_file(once), once)
-			MiniTest.expect.equality(util.get_extension(once), "pgp")
+			eq("note.md.pgp", once)
+			eq(once, util.resolve_note_file(once))
+			eq("pgp", util.get_extension(once))
 		end)
 	end)
 
@@ -312,26 +303,23 @@ describe("utils", function()
 		end)
 
 		it("resolves a relative path against the notes dir", function()
-			MiniTest.expect.equality(util.resolve_note_path("note.md"), notes_dir .. "/note.md.asc")
+			eq(notes_dir .. "/note.md.asc", util.resolve_note_path("note.md"))
 		end)
 
 		it("keeps a relative path that already ends with .asc", function()
-			MiniTest.expect.equality(util.resolve_note_path("note.md.asc"), notes_dir .. "/note.md.asc")
+			eq(notes_dir .. "/note.md.asc", util.resolve_note_path("note.md.asc"))
 		end)
 
 		it("keeps a relative path that already ends with .gpg", function()
-			MiniTest.expect.equality(util.resolve_note_path("note.md.gpg"), notes_dir .. "/note.md.gpg")
+			eq(notes_dir .. "/note.md.gpg", util.resolve_note_path("note.md.gpg"))
 		end)
 
 		it("resolves a nested relative path", function()
-			MiniTest.expect.equality(
-				util.resolve_note_path("journals/2026-01-01.md"),
-				notes_dir .. "/journals/2026-01-01.md.asc"
-			)
+			eq(notes_dir .. "/journals/2026-01-01.md.asc", util.resolve_note_path("journals/2026-01-01.md"))
 		end)
 
 		it("keeps an absolute path inside the notes dir", function()
-			MiniTest.expect.equality(util.resolve_note_path(notes_dir .. "/abs.md"), notes_dir .. "/abs.md.asc")
+			eq(notes_dir .. "/abs.md.asc", util.resolve_note_path(notes_dir .. "/abs.md"))
 		end)
 
 		it("expands a leading tilde", function()
@@ -339,44 +327,44 @@ describe("utils", function()
 			vim.g.memo_notes_dir = home_notes
 			require("memo.config").setup()
 
-			MiniTest.expect.equality(util.resolve_note_path("~/memo_test_notes/t.md"), home_notes .. "/t.md.asc")
+			eq(home_notes .. "/t.md.asc", util.resolve_note_path("~/memo_test_notes/t.md"))
 		end)
 
 		it("returns nil for a relative path escaping the notes dir", function()
-			MiniTest.expect.equality(util.resolve_note_path("../escape.md"), nil)
+			eq(nil, util.resolve_note_path("../escape.md"))
 		end)
 
 		it("returns nil for an absolute path outside the notes dir", function()
-			MiniTest.expect.equality(util.resolve_note_path("/tmp/elsewhere/note.md"), nil)
+			eq(nil, util.resolve_note_path("/tmp/elsewhere/note.md"))
 		end)
 
 		it("returns nil for a sibling directory sharing the notes dir prefix", function()
-			MiniTest.expect.equality(util.resolve_note_path(notes_dir .. "_evil/note.md"), nil)
+			eq(nil, util.resolve_note_path(notes_dir .. "_evil/note.md"))
 		end)
 
 		it("returns nil for the notes dir itself", function()
-			MiniTest.expect.equality(util.resolve_note_path(notes_dir), nil)
+			eq(nil, util.resolve_note_path(notes_dir))
 		end)
 
 		it("returns nil for an empty path", function()
-			MiniTest.expect.equality(util.resolve_note_path(""), nil)
+			eq(nil, util.resolve_note_path(""))
 		end)
 
 		it("uses the default extension when none is provided", function()
-			MiniTest.expect.equality(util.resolve_note_path("note.md"), notes_dir .. "/note.md.asc")
+			eq(notes_dir .. "/note.md.asc", util.resolve_note_path("note.md"))
 		end)
 
 		it("keeps the extension that was provided", function()
 			helpers.write_file(notes_dir .. "/note.md.gpg", "secret")
 			-- The given extension wins, even when only the other one is on disk.
-			MiniTest.expect.equality(util.resolve_note_path("note.md.asc"), notes_dir .. "/note.md.asc")
+			eq(notes_dir .. "/note.md.asc", util.resolve_note_path("note.md.asc"))
 		end)
 
 		it("drops a trailing slash from the notes dir", function()
 			vim.g.memo_notes_dir = notes_dir .. "/"
 			require("memo.config").setup()
 
-			MiniTest.expect.equality(util.resolve_note_path("note.md"), notes_dir .. "/note.md.asc")
+			eq(notes_dir .. "/note.md.asc", util.resolve_note_path("note.md"))
 		end)
 
 		it("accepts a note reached through a symlinked notes dir", function()
@@ -388,7 +376,7 @@ describe("utils", function()
 			vim.g.memo_notes_dir = link
 			require("memo.config").setup()
 
-			MiniTest.expect.equality(util.resolve_note_path("note.md"), link .. "/note.md.asc")
+			eq(link .. "/note.md.asc", util.resolve_note_path("note.md"))
 
 			vim.fn.delete(link)
 			vim.fn.delete(real, "rf")
@@ -424,9 +412,9 @@ describe("utils", function()
 			local note_path = util.prepare_note_path("nested/note.md", "MemoTest")
 			vim.fn.confirm = original_confirm
 
-			MiniTest.expect.equality(note_path, notes_dir .. "/nested/note.md.asc")
-			MiniTest.expect.equality(vim.fn.isdirectory(notes_dir .. "/nested"), 1)
-			MiniTest.expect.equality(prompted, false)
+			eq(notes_dir .. "/nested/note.md.asc", note_path)
+			eq(1, vim.fn.isdirectory(notes_dir .. "/nested"))
+			ok(not prompted)
 		end)
 
 		it("returns nil when the overwrite prompt is declined", function()
@@ -441,8 +429,8 @@ describe("utils", function()
 			local prepared = util.prepare_note_path("note.md", "MemoTest")
 			vim.fn.confirm = original_confirm
 
-			MiniTest.expect.equality(prepared, nil)
-			MiniTest.expect.equality(vim.fn.readfile(note_path), { "secret" })
+			eq(nil, prepared)
+			eq({ "secret" }, vim.fn.readfile(note_path))
 		end)
 
 		it("returns the path when the overwrite prompt is accepted", function()
@@ -457,8 +445,8 @@ describe("utils", function()
 			local prepared = util.prepare_note_path("note.md", "MemoTest")
 			vim.fn.confirm = original_confirm
 
-			MiniTest.expect.equality(prepared, note_path)
-			MiniTest.expect.equality(vim.fn.readfile(note_path), { "secret" })
+			eq(note_path, prepared)
+			eq({ "secret" }, vim.fn.readfile(note_path))
 		end)
 
 		it("returns nil for a path outside the notes dir", function()
@@ -472,12 +460,9 @@ describe("utils", function()
 			local prepared = util.prepare_note_path("../outside.md", "MemoTest")
 			message.defer_error = original_defer_error
 
-			MiniTest.expect.equality(prepared, nil)
-			MiniTest.expect.equality(
-				reported:find("note path must be inside the notes directory", 1, true) ~= nil,
-				true
-			)
-			MiniTest.expect.equality(vim.fn.filereadable(notes_dir .. "/../outside.md.asc"), 0)
+			eq(nil, prepared)
+			ok(reported:find("note path must be inside the notes directory", 1, true) ~= nil)
+			eq(0, vim.fn.filereadable(notes_dir .. "/../outside.md.asc"))
 		end)
 	end)
 
@@ -488,7 +473,7 @@ describe("utils", function()
 				return "typed.md"
 			end
 
-			MiniTest.expect.equality(util.prompt_note_path("/tmp/notes/default.md.asc", "MemoTest"), "typed.md")
+			eq("typed.md", util.prompt_note_path("/tmp/notes/default.md.asc", "MemoTest"))
 
 			vim.fn.input = original_input
 		end)
@@ -499,10 +484,7 @@ describe("utils", function()
 				return default
 			end
 
-			MiniTest.expect.equality(
-				util.prompt_note_path("/tmp/notes/default.md.asc", "MemoTest"),
-				"/tmp/notes/default.md.asc"
-			)
+			eq("/tmp/notes/default.md.asc", util.prompt_note_path("/tmp/notes/default.md.asc", "MemoTest"))
 
 			vim.fn.input = original_input
 		end)
@@ -513,7 +495,7 @@ describe("utils", function()
 				return ""
 			end
 
-			MiniTest.expect.equality(util.prompt_note_path("/tmp/notes/default.md.asc", "MemoTest"), nil)
+			eq(nil, util.prompt_note_path("/tmp/notes/default.md.asc", "MemoTest"))
 
 			vim.fn.input = original_input
 		end)
@@ -535,7 +517,7 @@ describe("utils", function()
 				return 1
 			end
 
-			MiniTest.expect.equality(util.confirm("Overwrite?", "MemoTest"), true)
+			ok(util.confirm("Overwrite?", "MemoTest"))
 		end)
 
 		it("returns false and warns when the user declines", function()
@@ -543,10 +525,10 @@ describe("utils", function()
 				return 2
 			end
 
-			MiniTest.expect.equality(util.confirm("Overwrite?", "MemoTest"), false)
+			ok(not util.confirm("Overwrite?", "MemoTest"))
 
 			local messages = vim.api.nvim_exec2("messages", { output = true }).output
-			MiniTest.expect.equality(messages:find("MemoTest: aborted", 1, true) ~= nil, true)
+			ok(messages:find("MemoTest: aborted", 1, true) ~= nil)
 		end)
 	end)
 
@@ -555,7 +537,7 @@ describe("utils", function()
 			local dir = vim.fn.tempname() .. "_exists"
 			vim.fn.mkdir(dir, "p")
 
-			MiniTest.expect.equality(util.ensure_directories(dir), true)
+			ok(util.ensure_directories(dir))
 
 			vim.fn.delete(dir, "rf")
 		end)
@@ -563,8 +545,8 @@ describe("utils", function()
 		it("creates nested directories and returns true", function()
 			local dir = vim.fn.tempname() .. "/a/b/c"
 
-			MiniTest.expect.equality(util.ensure_directories(dir), true)
-			MiniTest.expect.equality(vim.fn.isdirectory(dir), 1)
+			ok(util.ensure_directories(dir))
+			eq(1, vim.fn.isdirectory(dir))
 
 			vim.fn.delete(dir, "rf")
 		end)
@@ -584,54 +566,59 @@ describe("utils", function()
 			local created = util.ensure_directories(dir)
 			message.defer_error = original_defer_error
 
-			MiniTest.expect.equality(created, false)
-			MiniTest.expect.equality(reported:find("Error creating directory", 1, true) ~= nil, true)
-			MiniTest.expect.equality(reported:find(dir, 1, true) ~= nil, true)
+			ok(not created)
+			ok(reported:find("Error creating directory", 1, true) ~= nil)
+			ok(reported:find(dir, 1, true) ~= nil)
 
 			vim.fn.delete(blocked)
 		end)
 	end)
 
 	describe("load_plugin", function()
+		before_each(function()
+			helpers.restart(n)
+			n.exec_lua([[M = require("memo.utils")]])
+		end)
+
 		it("returns module when already loaded", function()
 			local result = util.load_plugin("memo.utils", "memo.nvim")
 
-			MiniTest.expect.equality(type(result), "table")
+			eq("table", type(result))
 		end)
 
 		it("returns module when only import_name is passed", function()
 			local result = util.load_plugin("memo.utils")
 
-			MiniTest.expect.equality(type(result), "table")
+			eq("table", type(result))
 		end)
 
 		it("returns nil for a missing module instead of the error string", function()
 			local result = util.load_plugin("memo.definitely.missing")
 
-			MiniTest.expect.equality(result, nil)
+			eq(nil, result)
 		end)
 
 		it("returns nil for a missing module after the packadd fallback", function()
-			local result = child.lua_get([[ M.load_plugin("memo.definitely.missing") == nil ]])
+			local result = n.exec_lua([[return  M.load_plugin("memo.definitely.missing") == nil ]])
 
-			MiniTest.expect.equality(result, true)
+			ok(result)
 		end)
 
 		it("returns the module when the packadd retry succeeds", function()
-			child.lua([[
-        vim.cmd = setmetatable({}, {
-          __index = function()
-            return function() end
-          end,
-        })
-        vim.cmd.packadd = function()
-          package.loaded["memo.fake.plugin"] = { files = "here" }
-        end
-      ]])
+			n.exec_lua(function(...)
+				vim.cmd = setmetatable({}, {
+					__index = function()
+						return function() end
+					end,
+				})
+				vim.cmd.packadd = function()
+					package.loaded["memo.fake.plugin"] = { files = "here" }
+				end
+			end)
 
-			local result = child.lua_get([[ M.load_plugin("memo.fake.plugin") ]])
+			local result = n.exec_lua([[return  M.load_plugin("memo.fake.plugin") ]])
 
-			MiniTest.expect.equality(type(result), "table")
+			eq("table", type(result))
 		end)
 	end)
 
@@ -640,13 +627,13 @@ describe("utils", function()
 			local path = vim.fn.tempname()
 			helpers.write_file(path, "content")
 
-			MiniTest.expect.equality(type(util.file_signature(path)), "string")
+			eq("string", type(util.file_signature(path)))
 
 			vim.fn.delete(path)
 		end)
 
 		it("returns nil for a missing file", function()
-			MiniTest.expect.equality(util.file_signature(vim.fn.tempname()), nil)
+			eq(nil, util.file_signature(vim.fn.tempname()))
 		end)
 
 		it("returns the same signature when the file has not changed", function()
@@ -656,7 +643,7 @@ describe("utils", function()
 			local first = util.file_signature(path)
 			local second = util.file_signature(path)
 
-			MiniTest.expect.equality(second, first)
+			eq(first, second)
 
 			vim.fn.delete(path)
 		end)
@@ -671,7 +658,7 @@ describe("utils", function()
 
 			local after = util.file_signature(path)
 
-			MiniTest.expect.no_equality(after, before)
+			t.neq(after, before)
 
 			vim.fn.delete(path)
 		end)

@@ -14,34 +14,36 @@ endif
 
 EMMYLUA_REF := 0.25.1
 EMMYLUA_RELEASE_URL := https://github.com/EmmyLuaLs/emmylua-analyzer-rust/releases/download/$(EMMYLUA_REF)/emmylua_check-$(OS)-$(ARCH).tar.gz
-EMMYLUA_RELEASE_TAR := deps/emmylua_check-$(EMMYLUA_REF)-$(OS)-$(ARCH).tar.gz
-EMMYLUA_DIR := deps/emmylua
+EMMYLUA_RELEASE_TAR := .deps/emmylua_check-$(EMMYLUA_REF)-$(OS)-$(ARCH).tar.gz
+EMMYLUA_DIR := .deps/emmylua
 EMMYLUA_BIN := $(EMMYLUA_DIR)/emmylua_check
 
+# Neovim test harness, pinned to the version under test.
+NVIM_TEST_VERSION ?= v0.13.0
+include scripts/plugin_test.mk
+
+# Download the harness for the pinned Neovim version (tests and EmmyLua).
+.PHONY: .deps/test-harness
+.deps/test-harness: $(TEST_DEPS)
+
+# The harness only downloads itself; the picker tests also need fzf-lua.
+test: .deps/fzf-lua
+
+# Run a single test file: make test_file FILE=test/gpg_spec.lua
+test_file: .deps/fzf-lua
+	$(MAKE) test TEST_FILE=$(FILE)
+
 # Install all development dependencies and symlink to vim.pack runtimepath
-dev: deps/mini.nvim deps/memo deps/emmylua_check deps/fzf-lua
+dev: .deps/memo .deps/emmylua_check .deps/fzf-lua $(TEST_DEPS)
 	mkdir -p ~/.local/share/nvim/site/pack/local/opt
 	ln -sfn "$(CURDIR)" ~/.local/share/nvim/site/pack/local/opt/$(notdir $(CURDIR))
 
-# Run all test files
-test: deps/mini.nvim deps/fzf-lua
-	nvim --headless --noplugin -u ./scripts/minimal_init.lua -c "lua MiniTest.run()"
-
-# Run test from file at `$FILE` environment variable
-test_file: deps/mini.nvim deps/fzf-lua
-	nvim --headless --noplugin -u ./scripts/minimal_init.lua -c "lua MiniTest.run_file('$(FILE)')"
-
-# Download 'mini.nvim' to use its 'mini.test' testing module
-deps/mini.nvim:
-	@mkdir -p deps
-	git clone --filter=blob:none https://github.com/nvim-mini/mini.nvim $@
-
 # Download 'fzf-lua' for the picker tests (it has no release tags)
-deps/fzf-lua:
-	@mkdir -p deps
+.deps/fzf-lua:
+	@mkdir -p .deps
 	git clone --depth 1 https://github.com/ibhagwan/fzf-lua $@
 
-deps/memo:
+.deps/memo:
 	@echo "Installing memo..."
 	@mkdir -p $(HOME)/.local/bin
 	@git clone --depth 1 https://github.com/ldonnez/memo /tmp/memo && \
@@ -49,8 +51,8 @@ deps/memo:
 	rm -rf /tmp/memo
 
 # Download 'emmylua_check' to lint
-deps/emmylua_check:
-	@mkdir -p deps
+.deps/emmylua_check:
+	@mkdir -p .deps
 	mkdir -p $(EMMYLUA_DIR)
 	curl -L $(EMMYLUA_RELEASE_URL) -o $(EMMYLUA_RELEASE_TAR)
 	tar -xzf $(EMMYLUA_RELEASE_TAR) -C $(EMMYLUA_DIR)
@@ -84,7 +86,7 @@ ifeq ($(OS),darwin)
     NVIM_RUNTIME := /usr/local/share/nvim/runtime/
 endif
 
-emmylua_check: $(EMMYLUA_BIN)
+emmylua_check: $(EMMYLUA_BIN) $(TEST_DEPS) .deps/fzf-lua
 	env VIMRUNTIME=$(NVIM_RUNTIME) \
 		$(EMMYLUA_BIN) \
 		--config $(EMMYLUA_CFG) \

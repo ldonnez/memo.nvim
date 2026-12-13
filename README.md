@@ -867,16 +867,20 @@ Scratch files are stored under the obfuscated name `<encoded-cwd>-scratch[.<cont
 
 ## Development
 
-- `make dev` — install dev dependencies (mini.nvim, memo, emmylua_check) and symlink the plugin into `~/.local/share/nvim/site/pack/local/opt`.
-- `make test` — run the test suite locally (requires `make deps/memo` and `~/.local/bin` on `PATH`).
-- `make test_file FILE=tests/test_gpg.lua` — run a single test file locally.
+- `make dev` — install dev dependencies (memo, emmylua_check, fzf-lua,
+  the Neovim test harness) and symlink the plugin into
+  `~/.local/share/nvim/site/pack/local/opt`.
+- `make test` — run the test suite locally (requires `make .deps/memo` and
+  `~/.local/bin` on `PATH`). Tests use Neovim's built-in test harness; its
+  version is pinned by `NVIM_TEST_VERSION` in the `Makefile`.
+- `make test_file FILE=test/gpg_spec.lua` — run a single test file locally.
 - `make emmylua_check` — Lua type check.
 
 ### Docker workflow (recommended)
 
 - `make docker/build-image` — build the image.
 - `make docker/shell` — drop into a shell with the project mounted at `/opt` and your local `memo` binary available.
-- `make docker/test` / `make docker/test_file FILE=tests/test_gpg.lua` — run tests inside the Docker image directly.
+- `make docker/test` / `make docker/test_file FILE=test/gpg_spec.lua` — run tests inside the Docker image directly.
 
 ## License
 
