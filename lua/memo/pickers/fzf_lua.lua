@@ -1,7 +1,7 @@
 local utils = require("memo.utils")
 local config = require("memo.config")
 local scratch = require("memo.scratch")
-local GpgPreviewer = require("memo.pickers.fzf_gpg_previewer")
+local GpgPreviewer = require("memo.pickers.fzf_gpg_previewer") --[[@as fzf-lua.config.Previewer?]]
 
 local M = {}
 
@@ -9,20 +9,32 @@ local M = {}
 ---@field dir? string
 ---@field previewer? boolean show the decrypted preview pane
 
+---@class MemoFzfLua
+---@field files fun(opts?: fzf-lua.config.Files)
+
+---@class MemoFzfPath
+---@field entry_to_file fun(entry: string, opts?: table): fzf-lua.path.Entry
+
+---@class MemoCommonOpts: fzf-lua.config.Files
+---@field previewer? fzf-lua.config.Previewer|false
+
+---@class MemoScratchFilesOpts: MemoCommonOpts
+---@field _fmt? table
+
 ---@type MemoPickerOpts
 local DEFAULTS = {
 	previewer = false,
 }
 
 ---Load fzf-lua, returning nil when the plugin is unavailable.
----@return table?
+---@return MemoFzfLua?
 local function load_fzf()
-	return utils.load_plugin("fzf-lua")
+	return utils.load_plugin("fzf-lua") --[[@as MemoFzfLua?]]
 end
 
 ---Common options shared by all note pickers.
 ---@param opts MemoPickerOpts
----@return table
+---@return MemoCommonOpts
 local function build_common_opts(opts)
 	return {
 		cwd = opts.dir,
@@ -32,7 +44,7 @@ local function build_common_opts(opts)
 				delay = 300,
 			},
 		},
-	}
+	} --[[@as MemoCommonOpts]]
 end
 
 ---Delete selected scratch files, also wiping any buffer that has them
@@ -40,9 +52,13 @@ end
 ---prefixes, so resolve them with fzf-lua's entry parser. This function is
 ---serialized by fzf-lua for reload actions, so it must not rely on upvalues.
 ---@param selected string[]
----@param opts any
+---@param opts fzf-lua.config.Resolved
 local function delete_scratch_files(selected, opts)
+	---@type MemoFzfPath?
 	local fzf_path = utils.load_plugin("fzf-lua.path")
+	if not fzf_path then
+		return
+	end
 
 	for _, entry in ipairs(selected) do
 		local file = fzf_path.entry_to_file(entry, opts).path
@@ -63,7 +79,7 @@ end
 -- ones and share these builders.
 
 ---@param opts? MemoPickerOpts
----@return table
+---@return MemoCommonOpts
 function M.files_opts(opts)
 	return build_common_opts(vim.tbl_extend("force", DEFAULTS, {
 		dir = config.notes_dir,
@@ -71,13 +87,14 @@ function M.files_opts(opts)
 end
 
 ---@param opts? MemoPickerOpts
----@return table
+---@return MemoScratchFilesOpts
 function M.scratch_files_opts(opts)
 	local common = build_common_opts(vim.tbl_extend("force", DEFAULTS, {
 		dir = config.scratch_dir,
 	}, opts or {}))
 
-	return vim.tbl_extend("force", common, {
+	---@type MemoScratchFilesOpts
+	local merged = vim.tbl_extend("force", common, {
 		actions = {
 			["ctrl-x"] = {
 				fn = delete_scratch_files,
@@ -93,6 +110,8 @@ function M.scratch_files_opts(opts)
 		-- Function transforms cannot be serialized to the worker process.
 		multiprocess = false,
 	})
+
+	return merged
 end
 
 ---@param opts? MemoPickerOpts

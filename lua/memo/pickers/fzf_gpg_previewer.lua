@@ -6,8 +6,16 @@ if not builtin then
 	return
 end
 
+---@class MemoGpgPreviewer: fzf-lua.previewer.BufferOrFile
+---@field stop_job? fun()
+---@field _preview_request_id? integer
+---@field _last_entry? string
 local GpgPreviewer = builtin.buffer_or_file:extend()
 
+---@param o fzf-lua.config.Previewer
+---@param opts fzf-lua.config.Previewer
+---@param fzf_win? fzf-lua.Win
+---@return MemoGpgPreviewer
 function GpgPreviewer:new(o, opts, fzf_win)
 	GpgPreviewer.super.new(self, o, opts, fzf_win)
 	setmetatable(self, GpgPreviewer)
@@ -39,7 +47,7 @@ function GpgPreviewer:populate_preview_buf(entry_str)
 
 	self:_stop_preview_job()
 
-	local entry = self:entry_to_file(entry_str)
+	local entry = self:entry_to_file(entry_str) --[[@as fzf-lua.buffer_or_file.Entry]]
 	local path = entry.path
 
 	if not (path and utils.is_armored_gpg(path)) then
@@ -67,7 +75,8 @@ function GpgPreviewer:populate_preview_buf(entry_str)
 	self:set_preview_buf(tmpbuf)
 
 	local function is_current_request()
-		return self._preview_request_id == request_id and vim.api.nvim_buf_is_valid(tmpbuf)
+		local current_request_id = self._preview_request_id
+		return current_request_id == request_id and vim.api.nvim_buf_is_valid(tmpbuf)
 	end
 
 	local obj = crypto.decrypt_to_buffer(path, tmpbuf, function(result, err)
@@ -82,7 +91,8 @@ function GpgPreviewer:populate_preview_buf(entry_str)
 			show_preview_message(tmpbuf, err or "")
 		end
 
-		if self._preview_request_id == request_id then
+		local current_request_id = self._preview_request_id
+		if current_request_id == request_id then
 			self.stop_job = nil
 		end
 	end)
@@ -98,7 +108,8 @@ function GpgPreviewer:populate_preview_buf(entry_str)
 		buffer = tmpbuf,
 		once = true,
 		callback = function()
-			if self._preview_request_id == request_id then
+			local current_request_id = self._preview_request_id
+			if current_request_id == request_id then
 				self._preview_request_id = request_id + 1
 				self.stop_job = nil
 			end
