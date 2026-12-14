@@ -54,37 +54,37 @@ describe("note_io", function()
 	describe("read_lines", function()
 		it("does not decrypt a missing file", function()
 			local path = vim.env.NOTES_DIR .. "/missing.md.asc"
-			eq({}, n.exec_lua([[return  require("memo.note_io").read_lines(..., 7) ]], path))
+			eq("", n.exec_lua([[return  require("memo.note_io").read_lines(..., 7) ]], path))
 			eq(0, n.exec_lua("return vim.g.decrypt_calls or 0"))
 		end)
 
 		it("does not decrypt an empty file", function()
 			local path = vim.env.NOTES_DIR .. "/empty.md.asc"
 			helpers.write_file(path, "")
-			eq({}, n.exec_lua([[return  require("memo.note_io").read_lines(..., 7) ]], path))
+			eq("", n.exec_lua([[return  require("memo.note_io").read_lines(..., 7) ]], path))
 			eq(0, n.exec_lua("return vim.g.decrypt_calls or 0"))
 		end)
 
-		it("splits decrypted output without a trailing newline", function()
+		it("returns decrypted output without splitting it", function()
 			local path = vim.env.NOTES_DIR .. "/note.md.asc"
 			helpers.write_file(path, "ciphertext")
 			n.exec_lua([[ vim.g.decrypt_output = "one\ntwo" ]])
-			eq({ "one", "two" }, n.exec_lua([[return  require("memo.note_io").read_lines(..., 7) ]], path))
+			eq("one\ntwo", n.exec_lua([[return  require("memo.note_io").read_lines(..., 7) ]], path))
 			eq(1, n.exec_lua("return vim.g.decrypt_calls"))
 		end)
 
-		it("removes only the final empty line from newline-terminated output", function()
+		it("returns newline-terminated output unchanged", function()
 			local path = vim.env.NOTES_DIR .. "/note.md.asc"
 			helpers.write_file(path, "ciphertext")
 			n.exec_lua([[ vim.g.decrypt_output = "one\ntwo\n" ]])
-			eq({ "one", "two" }, n.exec_lua([[return  require("memo.note_io").read_lines(..., 7) ]], path))
+			eq("one\ntwo\n", n.exec_lua([[return  require("memo.note_io").read_lines(..., 7) ]], path))
 		end)
 
 		it("preserves interior and repeated blank lines", function()
 			local path = vim.env.NOTES_DIR .. "/note.md.asc"
 			helpers.write_file(path, "ciphertext")
 			n.exec_lua([[ vim.g.decrypt_output = "one\n\ntwo\n\n" ]])
-			eq({ "one", "", "two", "" }, n.exec_lua([[return  require("memo.note_io").read_lines(..., 7) ]], path))
+			eq("one\n\ntwo\n\n", n.exec_lua([[return  require("memo.note_io").read_lines(..., 7) ]], path))
 		end)
 
 		it("returns a decryption error unchanged", function()
@@ -93,8 +93,8 @@ describe("note_io", function()
 			n.exec_lua([[ vim.g.decrypt_error = "bad passphrase" ]])
 			local result = n.exec_lua(function(...)
 				return (function(...)
-					local lines, err = require("memo.note_io").read_lines(...)
-					return { lines or vim.NIL, err or vim.NIL }
+					local text, err = require("memo.note_io").read_lines(...)
+					return { text or vim.NIL, err or vim.NIL }
 				end)(...)
 			end, path)
 			eq({ vim.NIL, "bad passphrase" }, result)
@@ -106,8 +106,8 @@ describe("note_io", function()
 			n.exec_lua([[ vim.g.decrypt_cancel = true ]])
 			local result = n.exec_lua(function(...)
 				return (function(...)
-					local lines, err = require("memo.note_io").read_lines(...)
-					return { lines or vim.NIL, err or vim.NIL }
+					local text, err = require("memo.note_io").read_lines(...)
+					return { text or vim.NIL, err or vim.NIL }
 				end)(...)
 			end, path)
 			eq({ vim.NIL, vim.NIL }, result)
@@ -190,6 +190,17 @@ describe("note_io", function()
 			ok(success)
 			eq({ "existing", "", "new" }, n.exec_lua("return vim.g.write_lines"))
 			eq(17, n.exec_lua("return vim.g.write_bufnr"))
+		end)
+
+		it("preserves a destination containing only a blank line", function()
+			local path = vim.env.NOTES_DIR .. "/blank-destination.md.asc"
+			helpers.write_file(path, "ciphertext")
+			n.exec_lua([[ vim.g.decrypt_output = "\n" ]])
+
+			local success = n.exec_lua([[return require("memo.note_io").insert_lines(..., { "new" })]], path)
+
+			ok(success)
+			eq({ "", "new" }, n.exec_lua("return vim.g.write_lines"))
 		end)
 
 		it("prepends lines when requested", function()
