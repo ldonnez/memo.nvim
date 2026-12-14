@@ -4,16 +4,16 @@ local utils = require("memo.utils")
 
 local M = {}
 
----Decrypts a note into lines. A missing or empty file has no content and does
+---Decrypts a note into text. A missing or empty file has no content and does
 ---not need to be decrypted. A cancelled prompt returns nil, nil; failures
 ---return nil and the decryption error.
 ---@param path string
 ---@param bufnr integer?
----@return string[]? lines
+---@return string? text
 ---@return string? err
 function M.read_lines(path, bufnr)
 	if not utils.file_has_content(path) then
-		return {}
+		return ""
 	end
 
 	local result, err = crypto.decrypt_to_stdout(path, bufnr)
@@ -22,14 +22,7 @@ function M.read_lines(path, bufnr)
 		return nil, err
 	end
 
-	local output = result.stdout or ""
-	local lines = vim.split(output, "\n", { plain = true })
-
-	if output:sub(-1) == "\n" then
-		table.remove(lines)
-	end
-
-	return lines
+	return result.stdout or ""
 end
 
 ---Encrypts and writes lines, restoring the original note if anything fails.
@@ -137,10 +130,16 @@ function M.insert_lines(path, lines, bufnr, opts)
 		return false, ("destination is not a regular file: %s"):format(path)
 	end
 
-	local existing, err = M.read_lines(path, bufnr)
+	local existing_text, err = M.read_lines(path, bufnr)
 
-	if not existing then
+	if not existing_text then
 		return false, err
+	end
+
+	local existing = existing_text == "" and {} or vim.split(existing_text, "\n", { plain = true })
+
+	if existing_text:sub(-1) == "\n" then
+		table.remove(existing)
 	end
 
 	local padding = opts.padding or {}
