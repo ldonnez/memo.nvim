@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.26.0](https://github.com/ldonnez/memo.nvim/compare/v0.25.2...v0.26.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* drop support nvim < 0.13
+
+### Bug Fixes
+
+* **autocmd:** cancel when buffer is deleted ([c26f88c](https://github.com/ldonnez/memo.nvim/commit/c26f88c2d9b98408c7b45bc07104685ab9a59b76))
+* **autocmd:** drop buffer then show error ([4bd6e30](https://github.com/ldonnez/memo.nvim/commit/4bd6e30b1503f654ec311db617a95ddd6946e81f))
+* avoid overwriting existing encrypted notes ([39a42f4](https://github.com/ldonnez/memo.nvim/commit/39a42f4d9be291b9c10630f490c6919c4019252e))
+* reject writes to notes open in another buffer ([14563d5](https://github.com/ldonnez/memo.nvim/commit/14563d5912cbe8f110b717219c7aecf86d03723b))
+* **template:** replace deprecated URI helper ([35a1756](https://github.com/ldonnez/memo.nvim/commit/35a1756a605862328cdb2c40f4593e30fcac914c))
+
+
+### Code Refactoring
+
+* drop support nvim &lt; 0.13 ([7259f6a](https://github.com/ldonnez/memo.nvim/commit/7259f6a92a9657393ee80872f59309ba9812b9fc))
+
 ## [0.25.2](https://github.com/ldonnez/memo.nvim/compare/v0.25.1...v0.25.2) (2026-11-19)
 
 
