@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.1](https://github.com/ldonnez/memo.nvim/compare/v0.26.0...v0.26.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* set refile filetype after BufReadPost ([c43eb68](https://github.com/ldonnez/memo.nvim/commit/c43eb686e54d0fa9130320d979e507607221239e))
+
 ## [0.26.0](https://github.com/ldonnez/memo.nvim/compare/v0.25.2...v0.26.0) (2026-12-14)
 
 
