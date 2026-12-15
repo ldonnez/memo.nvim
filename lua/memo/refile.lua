@@ -67,9 +67,9 @@ local function create_refile_window(config, target_path, source_buf, name)
 	vim.bo[buf].swapfile = false
 	vim.bo[buf].undofile = false
 	vim.bo[buf].fileencoding = "utf-8"
-	vim.bo[buf].filetype = (target_path and utils.get_filetype(target_path)) or vim.bo[source_buf].filetype
 	vim.api.nvim_buf_set_name(buf, name)
 	vim.api.nvim_exec_autocmds("BufReadPost", { buffer = buf, modeline = false })
+	vim.bo[buf].filetype = (target_path and utils.get_filetype(target_path)) or vim.bo[source_buf].filetype
 
 	return buf, win
 end
