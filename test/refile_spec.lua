@@ -58,7 +58,14 @@ describe("refile", function()
 		n.api.nvim_set_option_value("filetype", "lua", { buf = source })
 		eq("lua", n.api.nvim_get_option_value("filetype", { buf = source }))
 
-		n.exec_lua([[ require("memo.refile").create({ range = 1, line1 = 1, line2 = 1 }) ]])
+		n.exec_lua(function()
+			vim.api.nvim_create_autocmd("BufReadPost", {
+				callback = function(args)
+					vim.bo[args.buf].filetype = "text"
+				end,
+			})
+			require("memo.refile").create({ range = 1, line1 = 1, line2 = 1 })
+		end)
 
 		local refile_buf = n.api.nvim_get_current_buf()
 		ok(n.api.nvim_get_current_win() ~= source_win)
